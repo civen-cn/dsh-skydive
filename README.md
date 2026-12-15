@@ -14,6 +14,7 @@
 - **主 agent 不被任务占住**：梁圣是主对话 agent，只负责交流与调度；遇到任务，用 `subagent` 派给后台的「梁圣执行员」（`voice-worker` 预设）。`subagent` 马上返回，梁圣继续在线。
 - **中途跟进**：主 agent 用 `list_agents` 查进度，用 `send_message` 转达你的补充/改口，用 `interrupt_agent` 叫停正在干活的子 agent；子 agent 完成时的通知也会回到对话里。
 - **新指令打断旧播报**：你在聊天框发出新指令、或语音转写进入主会话时，正在播放的回复立刻停止，没播的队列、还在合成的旧回复一起作废。
+- **本地规则决策层**：最终语音转写先经过 `decider.js`，不调用模型：过滤纯标点/语气词，识别中文和英文的「挂断」「停」「重说一遍」。没命中确定指令的句子才交给梁圣。
 - **像电话一样的音色**：回复用 Edge 在线 TTS 的男声「云健」（`zh-CN-YunjianNeural`）；合成失败时自动退回 Windows 本机的 Huihui 中文语音。
 - **独立角色**：会话预设叫「梁圣」，有自己的性格与说话方式；语音会话和普通文字对话的上下文分开存档。
 
@@ -37,7 +38,7 @@ voice_worker.py ── SenseVoice 本地识别 ── JSON 行 ──► DSH 插
 
 - 主会话和子会话都自动使用 `danger-full-access`，输入由主 agent 调度；主会话推理等级自动设为 Low。
 - 用户发新指令时，宿主会终止当前朗读进程、清空未播队列并让旧流式回复失效；因此不会追着念已经过时的内容。
-- **目前是半双工语音**：朗读时会暂停麦克风（避免把自己的声音当用户），朗读完自动恢复；聊天框里的新指令可以立即打断。纯语音“抢话”还没有实现。
+- **说话时也继续收音**：先比对识别文字和当前播报文字，判定成自己的回声或过短杂音就丢弃；真正的插话会立刻停掉旧播报并交给梁圣。说「停」或「stop」同样能打断。
 
 更多实现细节见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
@@ -114,7 +115,7 @@ dsh plugin --profile desktop add D:\dsh\dsh-skydive
 ## 已知限制
 
 - **Windows only**：朗读播放使用 PowerShell + .NET WPF MediaPlayer；TTS 回退使用 Windows SAPI。
-- **半双工**：朗读期间不收音（聊天框文字可以打断，语音不行）。
+- 回声过滤是规则启发式，不是声学回声消除；外放音量特别大时仍可能把自己的一两句话收进来。
 - 在线 Edge TTS 的文本会发送给微软；语音识别在本地完成。
 - 模型需要单独下载；仓库没有包含语音模型。
 - 电话主会话和子 agent 都有完全权限；这是为了让后台任务不必反复弹审批，使用前请知悉。
@@ -125,6 +126,7 @@ dsh plugin --profile desktop add D:\dsh\dsh-skydive
 ```powershell
 node --check index.js
 node --check client.js
+node --test tests/decider.test.mjs
 python -m py_compile voice_worker.py
 # 识别器离线自测（任意 16k/单声道 WAV；非严格格式也能转）：
 python voice_worker.py --wav D:\path\sample.wav
@@ -135,6 +137,7 @@ python voice_worker.py --wav D:\path\sample.wav
 ```text
 client.js                     侧边栏按钮与工作区/会话启动
 index.js                      宿主：worker、会话 prompt、流式回复、TTS、HTTP 路由
+decider.js                    中英文、零模型调用的小指令/回声/噪声决策
 voice_worker.py               独立麦克风 + SenseVoice 进程
 voice_play_mp3.ps1            Edge TTS MP3 播放
 voice_speak.ps1               Windows SAPI 回退
@@ -143,6 +146,7 @@ locale/                       插件市场展示文案
 vendor/                       随包 Python 依赖 + msedge-tts.cjs
 scripts/                      模型下载 / 市场索引生成辅助
 docs/                         架构与发布收录说明
+tests/                        decider 规则单测（Node 内置 test runner）
 requirements.txt              Python 依赖清单（用于重建 vendor）
 ```
 

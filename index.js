@@ -5,6 +5,7 @@ import path from 'node:path'
 import os from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
+import { decideUtterance } from './decider.js'
 
 /**
  * Host half of the voice call button bundle.
@@ -208,8 +209,31 @@ export function apply(ctx) {
       return
     }
     if (message.type === 'speech' && typeof message.text === 'string' && message.text.trim()) {
-      log('heard', message.text.slice(0, 500))
-      void forwardPrompt(call, message.text.trim())
+      const heard = message.text.trim()
+      log('heard', heard.slice(0, 500))
+      const decision = decideUtterance(heard, {
+        speaking: Boolean(call.speaking),
+        hasLastSpeech: Boolean(call.lastSpoken),
+        speakingText: call.speakingText ?? '',
+      })
+      log('local decision', decision.kind, decision.language ?? '', decision.command ?? decision.reason ?? '')
+      if (decision.kind === 'ignore') return
+      if (decision.kind === 'hangup') {
+        log('local command hangup')
+        stopCall()
+        return
+      }
+      if (decision.kind === 'stop-speaking') {
+        log('local command stop-speaking')
+        interruptSpeech(call, 'local voice command')
+        return
+      }
+      if (decision.kind === 'repeat' && call.lastSpoken) {
+        log('local command repeat')
+        enqueueSpeech(call, call.lastSpoken)
+        return
+      }
+      void forwardPrompt(call, heard)
       return
     }
     if (message.type === 'error') log('worker error', message)
@@ -300,7 +324,6 @@ export function apply(ctx) {
       clearTimeout(call.restartTimer)
       call.restartTimer = null
     }
-    pauseListener(call)
     call.queue.push(clean)
     log('speak queued', clean.slice(0, 200))
     pumpSpeech(call)
@@ -406,12 +429,15 @@ export function apply(ctx) {
       return
     }
     const text = call.queue.shift()
+    call.lastSpoken = text
     const epoch = call.speechEpoch
     call.speaking = true
+    call.speakingText = text
     void playSpeech(call, text, epoch).catch(error => {
       log('speak failed', String(error).slice(0, 500))
     }).finally(() => {
       call.speaking = false
+      call.speakingText = null
       if (activeCall === call) pumpSpeech(call)
     })
   }
@@ -424,6 +450,8 @@ export function apply(ctx) {
       worker: null,
       speechProc: null,
       speaking: false,
+      speakingText: null,
+      lastSpoken: null,
       queue: [],
       speechEpoch: 0,
       restartTimer: null,
@@ -431,7 +459,7 @@ export function apply(ctx) {
       testWav: typeof testWav === 'string' && testWav ? testWav : null,
     }
     activeCall = call
-    log('call start', sessionId)
+    log('call start', sessionId, 'bilingual-decider-v1')
     spawnListener(call)
     return { active: true, sessionId }
   }

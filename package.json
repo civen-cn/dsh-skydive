@@ -16,6 +16,9 @@
   "engines": {
     "dsh": "^0.3.0-rc.2"
   },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -24,6 +27,7 @@
   },
   "files": [
     "index.js",
+    "decider.js",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
@@ -33,7 +37,8 @@
     "voice_worker.py",
     "voice_speak.ps1",
     "voice_play_mp3.ps1",
-    "vendor/**"
+    "vendor/**",
+    "tests/**"
   ],
   "dsh": {
     "bundle": {

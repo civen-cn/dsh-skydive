@@ -33,17 +33,33 @@ Edge TTS mp3 → PowerShell MediaPlayer → speak
 
 `subagent` is the background seam: the DSH subagent service returns the child's name immediately and delivers a completion notice as a new inbox message. The main agent does not wait inside the tool. A worker uses the `voice-worker` preset via `agentPreset: voice-worker` in the `tool-subagent` config. `interrupt: true` on the control tool makes `interrupt_agent` available.
 
+## Local decision layer (`decider.js`)
+
+Every final voice transcript is normalized with Unicode NFKC + lowercase and checked against deterministic Chinese and English rules before any model is called.
+
+| Result | Examples | Action |
+|---|---|---|
+| `ignore` | `。`, `嗯`, `um`, a short echo blip while speaking | no prompt, no model call |
+| `hangup` | `挂了吧`, `结束通话`, `hang up`, `end the call` | stop the call immediately |
+| `stop-speaking` | `别说了`, `停一下`, `stop talking`, `stop` | kill current TTS; soft stop words only act while speech is playing, otherwise they go to the model |
+| `repeat` | `再说一遍`, `没听清`, `repeat that`, `say it again` | re-enqueue the last spoken reply when one exists |
+| `message` | anything ambiguous | the normal `sessionController.prompt` path |
+
+The rules do not use fuzzy matching: negations such as `不要挂断` and phrases such as `停靠在路边的车` fall through to the main agent. Optional wake words (`梁圣` / `Liang Sheng`), polite prefixes and trailing Chinese particles are accepted. The module has no dependencies and runs with `node --test tests/decider.test.mjs`.
+
+The same file provides a conservative echo guard. While `call.speaking` is true, a transcript contained in (or sharing most character bigrams with) `call.speakingText` is treated as our own TTS, and very short non-command blips are ignored. Any other transcript during speech is a real interruption and goes through `forwardPrompt`, whose first action is `interruptSpeech`.
+
 ## Interruption
 
 Each started call has a `speechEpoch` counter.
 
-- A new voice transcript calls `forwardPrompt`, which calls `interruptSpeech` before prompting.
+- A new voice transcript first goes through the local decider. A `message` calls `forwardPrompt`, which calls `interruptSpeech` before prompting; `stop-speaking` calls `interruptSpeech` directly.
 - A new chat-box instruction reaches the main session's inbox; `agent/inbox/inserted` with `message.source.kind === 'user'` triggers the same `interruptSpeech`.
 - `interruptSpeech` increments the epoch, clears the queued sentences, and kills the current MediaPlayer PowerShell child if there is one.
 - The `llm/stream` capture remembers the epoch at which it began. If a newer instruction arrives while the old reply is still streaming, its result is discarded instead of being spoken.
-- An interrupted `playSpeech` resolves its pending promise, resets `speaking`, and the audio worker restarts (or the next reply's speech is pumped).
+- An interrupted `playSpeech` resolves its pending promise and resets `speaking`; the next reply's speech is pumped. If the listener is missing, the scheduler starts it after 350 ms.
 
-The mic listener is stopped while a reply is being spoken (`pauseListener` in `enqueueSpeech`) to avoid recognising the TTS output. It restarts after the queue is drained. This is why voice barge-in is not yet supported while text instructions work.
+The microphone listener stays alive while a reply is being spoken. Echo suppression is rule-based (`isLikelySpeechEcho`), not acoustic echo cancellation: a very loud speaker can still fool it. In the Windows test the normal microphone array and 0.005 RMS threshold did not self-trigger. `pauseListener` is now only used by `stopCall`.
 
 ## State and settings
 
