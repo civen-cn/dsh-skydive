@@ -18,6 +18,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const LISTENER_SCRIPT = path.join(HERE, 'voice_worker.py')
 const SPEAKER_SCRIPT = path.join(HERE, 'voice_speak.ps1')
 const PLAYER_SCRIPT = path.join(HERE, 'voice_play_mp3.ps1')
+const FOREGROUND_SCRIPT = path.join(HERE, 'desktop_foreground.ps1')
 const require = createRequire(import.meta.url)
 const EDGE_TTS_MODULE = path.join(HERE, 'vendor', 'msedge-tts.cjs')
 const EDGE_VOICE = process.env.DSHVC_EDGE_VOICE || 'zh-CN-YunjianNeural'
@@ -199,6 +200,164 @@ export function apply(ctx) {
     }
   }
 
+  function readForegroundWindow() {
+    return new Promise(resolve => {
+      let stdout = ''
+      let stderr = ''
+      let settled = false
+      let timer = null
+      let child
+      const finish = value => {
+        if (settled) return
+        settled = true
+        if (timer) clearTimeout(timer)
+        resolve(value)
+      }
+      try {
+        child = spawn(POWERSHELL, [
+          '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', FOREGROUND_SCRIPT,
+        ], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+      } catch (error) {
+        log('foreground lookup spawn failed', String(error))
+        finish(null)
+        return
+      }
+      timer = setTimeout(() => {
+        try { child.kill() } catch (error) {}
+        log('foreground lookup timed out')
+        finish(null)
+      }, 5000)
+      child.stdout.setEncoding('utf8')
+      child.stderr.setEncoding('utf8')
+      child.stdout.on('data', chunk => { stdout += chunk })
+      child.stderr.on('data', chunk => { stderr += chunk })
+      child.on('error', error => {
+        log('foreground lookup error', String(error))
+        finish(null)
+      })
+      child.on('exit', code => {
+        if (settled) return
+        if (code !== 0) {
+          log('foreground lookup exit', code, String(stderr).slice(0, 300))
+          finish(null)
+          return
+        }
+        try {
+          const line = String(stdout).trim().split(/\r?\n/).filter(Boolean).pop()
+          const value = JSON.parse(line || '{}')
+          finish(value && value.exe ? value : null)
+        } catch (error) {
+          log('foreground lookup parse failed', String(error).slice(0, 300))
+          finish(null)
+        }
+      })
+    })
+  }
+
+  function isOwnWindow(info) {
+    const exe = String(info?.exe || '').replace(/\//g, '\\').toLowerCase()
+    const selfExe = path.resolve(process.execPath).replace(/\//g, '\\').toLowerCase()
+    if (exe && exe === selfExe) return true
+    if (exe.includes('deepseek harness') || exe.includes('deepseek-harness')) return true
+    return /^deepseek harness$/i.test(String(info?.processName || '').trim())
+  }
+
+  function buildDesktopCuaCode(command, foreground) {
+    const exe = JSON.stringify(String(foreground.exe).toLowerCase())
+    const base = JSON.stringify(path.win32.basename(String(foreground.exe)).toLowerCase())
+    const title = JSON.stringify(String(foreground.title ?? ''))
+    const lines = [
+      'const __apps = await cua.listApps()',
+      `const __exe = ${exe}`,
+      `const __base = ${base}`,
+      'const __appInfo = __apps.find(a => String(a.id).toLowerCase() === __exe) || __apps.find(a => String(a.id).toLowerCase().split(/[\\\\/]/).pop() === __base)',
+      'if (!__appInfo) throw new Error("foreground app is not available through cua.listApps()")',
+      'const __app = await cua.getApp(__appInfo.id)',
+      'const __windows = await __app.getWindows()',
+      `const __wantedTitle = ${title}`,
+      'const __windowInfo = __windows.find(w => String(w.title) === __wantedTitle) || (__windows.length === 1 ? __windows[0] : null)',
+      'if (!__windowInfo) throw new Error("foreground window not found in the app windows")',
+      'const __win = await __app.getWindow(__windowInfo.windowId)',
+    ]
+    if (command.action === 'scroll') {
+      const delta = command.direction === 'down' ? -command.count : command.count
+      lines.push(
+        'let __observed = false',
+        'try { await __win.getAccessibilityTree({ maxElements: 1, maxDepth: 1 }); __observed = true } catch (__error) {}',
+        'if (!__observed) await __win.getScreenshot()',
+        `const __scrollResult = await __win.scroll({ x: 500, y: 500, deltaLinesX: 0, deltaLinesY: ${delta}, relative: true })`,
+        'inspect({ ok: true, action: "scroll", direction: ' + JSON.stringify(command.direction) + ', dispatched: __scrollResult?.dispatched ?? __scrollResult })',
+      )
+    } else if (command.action === 'shortcut' || command.action === 'press') {
+      lines.push(
+        `const __keyResult = await __win.pressKey(${JSON.stringify(command.key)}, ${JSON.stringify(command.modifiers || [])})`,
+        'inspect({ ok: true, action: ' + JSON.stringify(command.action) + ', dispatched: __keyResult?.dispatched ?? __keyResult })',
+      )
+    } else if (command.action === 'type') {
+      lines.push(
+        `const __typeResult = await __win.typeText(${JSON.stringify(command.text)})`,
+        'inspect({ ok: true, action: "type", dispatched: __typeResult?.dispatched ?? __typeResult })',
+      )
+    } else {
+      throw new Error(`unsupported desktop action: ${command.action}`)
+    }
+    return lines.join('\n')
+  }
+
+  async function runDesktopCommand(call, command) {
+    if (activeCall !== call || call.stopped) return
+    const foreground = await readForegroundWindow()
+    if (activeCall !== call || call.stopped) return
+    if (!foreground) {
+      log('desktop command: no foreground window')
+      return
+    }
+    const target = `${foreground.processName || ''}:${foreground.title || ''}`.slice(0, 160)
+    log('desktop target', target)
+    if (isOwnWindow(foreground)) {
+      log('desktop command refused: DSH is foreground')
+      enqueueSpeech(call, 'DSH 现在在前台，请先把要操作的窗口放到前面。')
+      return
+    }
+    const tools = typeof ctx.get === 'function' ? ctx.get('tools') : ctx.tools
+    const agents = typeof ctx.get === 'function' ? ctx.get('agents') : ctx.agents
+    const agent = agents?.get?.(call.sessionId)
+    if (!tools || typeof tools.execute !== 'function' || !agent) {
+      log('desktop command: tools or voice agent unavailable')
+      return
+    }
+    let code
+    try {
+      code = buildDesktopCuaCode(command, foreground)
+    } catch (error) {
+      log('desktop code build failed', String(error).slice(0, 300))
+      return
+    }
+    log('desktop dispatch', command.action, command.command || command.key || command.direction || '')
+    try {
+      const batch = await tools.execute({
+        calls: [{
+          type: 'tool-call',
+          id: randomUUID(),
+          name: 'cua_run_code',
+          arguments: JSON.stringify({
+            code,
+            description: `Voice direct CUA: ${command.action}`,
+            timeoutMs: 30000,
+          }),
+        }],
+        signal: AbortSignal.timeout(60000),
+        agent,
+      })
+      const execution = batch?.results?.[0]?.result
+      const failed = execution?.isError === true
+      log('desktop result', failed ? 'error' : 'ok', JSON.stringify(execution ?? batch).slice(0, 500))
+      if (failed) enqueueSpeech(call, '电脑操作没有成功。')
+    } catch (error) {
+      log('desktop execution failed', String(error).slice(0, 500))
+    }
+  }
+
   function handleWorkerLine(call, line) {
     if (!line) return
     let message
@@ -231,6 +390,17 @@ export function apply(ctx) {
       if (decision.kind === 'repeat' && call.lastSpoken) {
         log('local command repeat')
         enqueueSpeech(call, call.lastSpoken)
+        return
+      }
+      if (decision.kind === 'desktop') {
+        log('local command desktop', decision.action, decision.command || decision.direction || '')
+        interruptSpeech(call, 'local desktop command')
+        if (!call.desktopBusy) {
+          call.desktopBusy = true
+          void runDesktopCommand(call, decision).catch(error => {
+            log('desktop command failed', String(error).slice(0, 500))
+          }).finally(() => { call.desktopBusy = false })
+        }
         return
       }
       void forwardPrompt(call, heard)
@@ -452,6 +622,7 @@ export function apply(ctx) {
       speaking: false,
       speakingText: null,
       lastSpoken: null,
+      desktopBusy: false,
       queue: [],
       speechEpoch: 0,
       restartTimer: null,

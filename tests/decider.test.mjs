@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { decideUtterance, isLikelySpeechEcho, isMeaningfulUtterance } from '../decider.js'
+import { decideUtterance, isLikelySpeechEcho, isMeaningfulUtterance, parseDesktopCommand } from '../decider.js'
 
 const words = {
   zhHangup: ['挂断', '请挂断', '挂了吧', '结束通话', '不聊了', '把电话挂了吧', '梁圣，请挂断。'],
@@ -87,4 +87,57 @@ test('short blips during speech are ignored, but stop commands still win', () =>
   assert.equal(decideUtterance('OK', { speaking: true, speakingText: 'a long spoken reply here' }).kind, 'ignore')
   assert.equal(decideUtterance('停', { speaking: true, speakingText: '这是一个正在朗读的回复' }).kind, 'stop-speaking')
   assert.equal(decideUtterance('stop', { speaking: true, speakingText: 'a long spoken reply here' }).kind, 'stop-speaking')
+})
+
+test('desktop scrolling parses in Chinese and English', () => {
+  assert.deepEqual(parseDesktopCommand('向下滚动'), { kind: 'desktop', action: 'scroll', direction: 'down', count: 3, language: 'zh' })
+  assert.deepEqual(parseDesktopCommand('向上滚三下'), { kind: 'desktop', action: 'scroll', direction: 'up', count: 3, language: 'zh' })
+  assert.deepEqual(parseDesktopCommand('往下滚一点'), { kind: 'desktop', action: 'scroll', direction: 'down', count: 1, language: 'zh' })
+  assert.equal(parseDesktopCommand('向下滚动5下').count, 5)
+  assert.deepEqual(parseDesktopCommand('scroll down 3'), { kind: 'desktop', action: 'scroll', direction: 'down', count: 3, language: 'en' })
+  assert.deepEqual(parseDesktopCommand('scroll up a bit'), { kind: 'desktop', action: 'scroll', direction: 'up', count: 1, language: 'en' })
+})
+
+test('common copy/edit/navigation shortcuts parse without a model in both languages', () => {
+  const cases = [
+    ['复制', 'c', ['ctrl']], ['copy', 'c', ['ctrl']],
+    ['粘贴', 'v', ['ctrl']], ['paste', 'v', ['ctrl']],
+    ['撤销', 'z', ['ctrl']], ['undo', 'z', ['ctrl']],
+    ['全选', 'a', ['ctrl']], ['select all', 'a', ['ctrl']],
+    ['保存', 's', ['ctrl']], ['save', 's', ['ctrl']],
+    ['刷新', 'r', ['ctrl']], ['reload', 'r', ['ctrl']],
+    ['放大', '=', ['ctrl']], ['zoom out', '-', ['ctrl']],
+    ['下一个标签页', 'Tab', ['ctrl']], ['next tab', 'Tab', ['ctrl']],
+    ['上一个标签页', 'Tab', ['ctrl', 'shift']], ['previous tab', 'Tab', ['ctrl', 'shift']],
+    ['新建标签页', 't', ['ctrl']], ['new tab', 't', ['ctrl']],
+    ['关闭标签页', 'w', ['ctrl']], ['close tab', 'w', ['ctrl']],
+    ['后退', 'Left', ['alt']], ['go back', 'Left', ['alt']],
+  ]
+  for (const [text, key, modifiers] of cases) {
+    const parsed = parseDesktopCommand(text)
+    assert.equal(parsed?.action, 'shortcut', text)
+    assert.equal(parsed.key, key, text)
+    assert.deepEqual(parsed.modifiers, modifiers, text)
+  }
+})
+
+test('explicit key presses and typing parse in both languages', () => {
+  assert.deepEqual(parseDesktopCommand('按 Ctrl+C'), { kind: 'desktop', action: 'press', key: 'C', modifiers: ['ctrl'], language: 'zh' })
+  assert.deepEqual(parseDesktopCommand('press enter'), { kind: 'desktop', action: 'press', key: 'Enter', modifiers: [], language: 'en' })
+  assert.deepEqual(parseDesktopCommand('press ctrl+shift+t'), { kind: 'desktop', action: 'press', key: 'T', modifiers: ['ctrl', 'shift'], language: 'en' })
+  assert.deepEqual(parseDesktopCommand('输入你好世界'), { kind: 'desktop', action: 'type', text: '你好世界', language: 'zh' })
+  assert.deepEqual(parseDesktopCommand('type "hello world"'), { kind: 'desktop', action: 'type', text: 'hello world', language: 'en' })
+})
+
+test('ambiguous computer commands still go through the model instead of guessing a target', () => {
+  assert.equal(parseDesktopCommand('打开微信'), null)
+  assert.equal(parseDesktopCommand('点击发送'), null)
+  assert.equal(parseDesktopCommand('复制这段文字发给他'), null)
+  assert.equal(parseDesktopCommand('scroll'), null)
+})
+
+test('final utterance triage routes explicit desktop actions to the direct-CUA kind', () => {
+  assert.equal(decideUtterance('向下滚动').kind, 'desktop')
+  assert.equal(decideUtterance('copy').kind, 'desktop')
+  assert.equal(decideUtterance('复制这段文字发给他').kind, 'message')
 })

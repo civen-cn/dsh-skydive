@@ -57,6 +57,125 @@ function enCore(spaced) {
   return spaced.replace(EN_PREFIX, '').replace(EN_SUFFIX, '').trim()
 }
 
+const SHORTCUTS = [
+  { action: 'copy', key: 'c', modifiers: ['ctrl'], zh: /^(?:复制|拷贝)(?:一下|一遍|下来)?$/, en: /^(?:copy)(?:\s+(?:that|this|it|selected))?$/ },
+  { action: 'paste', key: 'v', modifiers: ['ctrl'], zh: /^粘贴(?:一下|一遍)?$/, en: /^paste(?:\s+(?:that|this|it))?$/ },
+  { action: 'cut', key: 'x', modifiers: ['ctrl'], zh: /^剪切(?:一下)?$/, en: /^cut(?:\s+(?:that|this|it|selected))?$/ },
+  { action: 'undo', key: 'z', modifiers: ['ctrl'], zh: /^撤销(?:一下|一步)?$/, en: /^undo(?:\s+that)?$/ },
+  { action: 'redo', key: 'y', modifiers: ['ctrl'], zh: /^重做(?:一下|一步)?$/, en: /^redo(?:\s+that)?$/ },
+  { action: 'select-all', key: 'a', modifiers: ['ctrl'], zh: /^全选(?:一下|全部)?$/, en: /^select\s+all$/ },
+  { action: 'save', key: 's', modifiers: ['ctrl'], zh: /^保存(?:一下|文件)?$/, en: /^save(?:\s+(?:it|this|that|the\s+file))?$/ },
+  { action: 'refresh', key: 'r', modifiers: ['ctrl'], zh: /^刷新(?:一下|页面)?$/, en: /^(?:refresh|reload)(?:\s+(?:the\s+page|this\s+page))?$/ },
+  { action: 'zoom-in', key: '=', modifiers: ['ctrl'], zh: /^放大(?:一点|一下|页面)?$/, en: /^zoom\s+in$/ },
+  { action: 'zoom-out', key: '-', modifiers: ['ctrl'], zh: /^缩小(?:一点|一下|页面)?$/, en: /^zoom\s+out$/ },
+  { action: 'zoom-reset', key: '0', modifiers: ['ctrl'], zh: /^(?:重置缩放|恢复缩放|原始大小)$/, en: /^(?:reset|restore)\s+zoom$/ },
+  { action: 'next-tab', key: 'Tab', modifiers: ['ctrl'], zh: /^(?:下一个|下一|后一个)(?:标签页|标签|页面)$/, en: /^(?:next|go\s+to\s+next)\s+tab$/ },
+  { action: 'previous-tab', key: 'Tab', modifiers: ['ctrl', 'shift'], zh: /^(?:上一个|上一|前一个)(?:标签页|标签|页面)$/, en: /^(?:previous|prev|last)\s+tab$/ },
+  { action: 'new-tab', key: 't', modifiers: ['ctrl'], zh: /^(?:新建|新开|打开新)(?:一个)?(?:标签页|标签)$/, en: /^(?:new|open\s+(?:a\s+)?new)\s+tab$/ },
+  { action: 'close-tab', key: 'w', modifiers: ['ctrl'], zh: /^关闭(?:当前)?(?:标签页|标签)$/, en: /^close\s+(?:the\s+|this\s+)?tab$/ },
+  { action: 'find', key: 'f', modifiers: ['ctrl'], zh: /^(?:查找|页内查找|在页面中查找)$/, en: /^find(?:\s+in\s+(?:this\s+)?page)?$/ },
+  { action: 'back', key: 'Left', modifiers: ['alt'], zh: /^(?:后退|返回上一页|返回)$/, en: /^(?:go\s+)?back$/ },
+  { action: 'forward', key: 'Right', modifiers: ['alt'], zh: /^(?:前进|进入下一页)$/, en: /^(?:go\s+)?forward$/ },
+]
+
+const KEY_ALIASES = new Map([
+  ['return', 'Enter'], ['enter', 'Enter'], ['回车', 'Enter'], ['回车键', 'Enter'],
+  ['space', 'Space'], ['空格', 'Space'], ['空格键', 'Space'],
+  ['backspace', 'Backspace'], ['退格', 'Backspace'], ['退格键', 'Backspace'],
+  ['delete', 'Delete'], ['del', 'Delete'], ['删除键', 'Delete'],
+  ['escape', 'Escape'], ['esc', 'Escape'], ['退出键', 'Escape'],
+  ['tab', 'Tab'], ['制表键', 'Tab'],
+  ['pageup', 'PageUp'], ['上页', 'PageUp'], ['page down', 'PageDown'], ['pagedown', 'PageDown'], ['下页', 'PageDown'],
+  ['home', 'Home'], ['end', 'End'], ['home 键', 'Home'], ['end 键', 'End'],
+  ['up', 'Up'], ['down', 'Down'], ['left', 'Left'], ['right', 'Right'],
+  ['上箭头', 'Up'], ['下箭头', 'Down'], ['左箭头', 'Left'], ['右箭头', 'Right'],
+])
+
+function parseCount(value) {
+  if (!value) return null
+  if (/^\d+$/.test(value)) return Number(value)
+  const digits = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 }
+  if (value === '十') return 10
+  if (value.length === 1 && Object.hasOwn(digits, value)) return digits[value]
+  if (value === '二十') return 20
+  if (value.length === 2 && value[0] === '十' && Object.hasOwn(digits, value[1])) return 10 + digits[value[1]]
+  if (value.length === 2 && value[1] === '十' && Object.hasOwn(digits, value[0])) return digits[value[0]] * 10
+  if (value.length === 3 && value[1] === '十' && Object.hasOwn(digits, value[0]) && Object.hasOwn(digits, value[2])) {
+    return digits[value[0]] * 10 + digits[value[2]]
+  }
+  return null
+}
+
+function scrollIntent(direction, word, rest) {
+  const normalizedRest = String(rest || '').replace(/(?:一点|一些|一下|一点|点|些许|下|格|次|行|步|吧)+/gu, ' ').trim()
+  let count = 3
+  if (/a\s+little|a\s+bit|稍微|一点|少量/u.test(rest || '')) count = 1
+  if (/a\s+lot|很多|一大段|十下/iu.test(rest || '')) count = 8
+  const matched = normalizedRest.match(/\d+|[零一二两三四五六七八九十]+/)
+  if (matched) count = parseCount(matched[0]) ?? count
+  return { kind: 'desktop', action: 'scroll', direction, count: Math.max(1, Math.min(10, count)), language: word }
+}
+
+/**
+ * Turn an explicit, context-light desktop instruction into a structured
+ * command. It does not decide which window to use; the host resolves the
+ * foreground window and sends the command to CUA directly.
+ */
+export function parseDesktopCommand(text) {
+  const { compact, spaced } = normalizeUtterance(text)
+  const zh = zhCore(compact)
+  const en = enCore(spaced)
+
+  let m = /^(?:往|向)?(上|下)(?:滚(?:动)?|滑(?:动)?)(.*)$/u.exec(zh)
+  if (m) return scrollIntent(m[1] === '下' ? 'down' : 'up', 'zh', m[2])
+  m = /^滚(下|上)(?:去|来)?(.*)$/u.exec(zh)
+  if (m) return scrollIntent(m[1] === '下' ? 'down' : 'up', 'zh', m[2])
+
+  m = /^scroll\s+(up|down)(?:\s+(.*))?$/i.exec(en)
+  if (m) return scrollIntent(m[1].toLowerCase(), 'en', m[2] || '')
+
+  for (const shortcut of SHORTCUTS) {
+    if (shortcut.zh.test(zh)) {
+      return {
+        kind: 'desktop', action: 'shortcut', command: shortcut.action,
+        key: shortcut.key, modifiers: shortcut.modifiers, language: 'zh',
+      }
+    }
+    if (shortcut.en.test(en)) {
+      return {
+        kind: 'desktop', action: 'shortcut', command: shortcut.action,
+        key: shortcut.key, modifiers: shortcut.modifiers, language: 'en',
+      }
+    }
+  }
+
+  m = /^(?:按下|按一下|按)\s*(.+)$/u.exec(spaced)
+  if (!m) m = /^press\s+(.+)$/i.exec(en)
+  if (m) {
+    const parts = m[1].split(/[+\s]+/u).filter(Boolean)
+    const modifiers = []
+    let key = ''
+    for (const part of parts) {
+      const lower = part.toLowerCase()
+      if (lower === 'ctrl' || lower === 'control') modifiers.push('ctrl')
+      else if (lower === 'shift') modifiers.push('shift')
+      else if (lower === 'alt' || lower === 'option') modifiers.push('alt')
+      else if (lower === 'win' || lower === 'windows' || lower === 'meta') modifiers.push('win')
+      else key = KEY_ALIASES.get(lower) ?? KEY_ALIASES.get(part) ?? (/^(?:f(?:[1-9]|1[0-2])|[a-z0-9])$/i.test(part) ? part.toUpperCase() : '')
+    }
+    if (key) return { kind: 'desktop', action: 'press', key, modifiers, language: /^[a-z\d\s+]/i.test(spaced) ? 'en' : 'zh' }
+  }
+
+  m = /^type\s+(?:"([^"]+)"|'([^']+)'|(.+))$/i.exec(text.trim())
+  if (m && (m[1] || m[2] || m[3])) {
+    return { kind: 'desktop', action: 'type', text: m[1] || m[2] || m[3], language: 'en' }
+  }
+  m = /^(?:输入|键入)(.+)$/u.exec(zh)
+  if (m && m[1]) return { kind: 'desktop', action: 'type', text: m[1], language: 'zh' }
+
+  return null
+}
+
 /** Is this only punctuation, filler noise, or actual words? */
 export function isMeaningfulUtterance(text) {
   const { spaced, compact } = normalizeUtterance(text)
@@ -113,6 +232,9 @@ export function decideUtterance(text, context = {}) {
   if ((ZH_REPEAT.test(zh) || EN_REPEAT.test(en)) && context.hasLastSpeech === true) {
     return { kind: 'repeat', language: ZH_REPEAT.test(zh) ? 'zh' : 'en', command: 'repeat' }
   }
+
+  const desktop = parseDesktopCommand(text)
+  if (desktop) return desktop
 
   if (context.speaking === true && context.speakingText && isLikelySpeechEcho(text, context.speakingText)) {
     return { kind: 'ignore', reason: 'echo' }

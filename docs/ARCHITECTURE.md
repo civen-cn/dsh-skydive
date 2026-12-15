@@ -49,6 +49,27 @@ The rules do not use fuzzy matching: negations such as `不要挂断` and phrase
 
 The same file provides a conservative echo guard. While `call.speaking` is true, a transcript contained in (or sharing most character bigrams with) `call.speakingText` is treated as our own TTS, and very short non-command blips are ignored. Any other transcript during speech is a real interruption and goes through `forwardPrompt`, whose first action is `interruptSpeech`.
 
+## Direct desktop commands (no model)
+
+`decider.js` also parses a small zh/en command grammar into a structured desktop action:
+
+| Action | Chinese examples | English examples |
+|---|---|---|
+| scroll | 向下滚动、向上滚三下、往下滚一点 | scroll down 3, scroll up a bit |
+| shortcut | 复制、粘贴、撤销、全选、保存、刷新、放大、缩小、下一个标签页、关闭标签页、后退 | copy, paste, undo, select all, save, reload, zoom in, next tab, close tab, go back |
+| press | 按 Ctrl+C、按回车 | press enter, press ctrl+shift+t |
+| type | 输入你好 | type "hello world" |
+
+On a hit, `runDesktopCommand` does the following **without a model prompt or a Session message**:
+
+1. `desktop_foreground.ps1` obtains the real foreground window's executable path, process name and title.
+2. If the foreground executable is DSH itself, the command is refused (so a spoken "copy" cannot fire a shortcut into the chat UI).
+3. `buildDesktopCuaCode` builds a small `cua_run_code` program: find the app in `cua.listApps()`, get the matching window, then call window-scoped `pressKey` / `scroll` / `typeText`.
+4. The host submits that program through `ctx.tools.execute({ calls: [...], agent: voiceAgent })` without `log`. It is a real CUA tool execution under the voice Agent's app consent and scope, but not an Agent turn.
+5. CUA's `record` / operation events still exist locally; there is no user/assistant message written to the chat transcript.
+
+Limits: `<cua>.listApps()` does not expose a foreground window, which is why the foreground lookup is a separate small OS query; the application must already be in the session's CUA consent list (first use may show the normal app permission prompt). Commands that need to understand a target ("click Send", "open WeChat", "delete this") are deliberately not parsed as direct actions and still go to 梁圣 / `cua_run_code` for planning.
+
 ## Interruption
 
 Each started call has a `speechEpoch` counter.

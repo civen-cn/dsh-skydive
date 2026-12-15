@@ -15,6 +15,7 @@
 - **中途跟进**：主 agent 用 `list_agents` 查进度，用 `send_message` 转达你的补充/改口，用 `interrupt_agent` 叫停正在干活的子 agent；子 agent 完成时的通知也会回到对话里。
 - **新指令打断旧播报**：你在聊天框发出新指令、或语音转写进入主会话时，正在播放的回复立刻停止，没播的队列、还在合成的旧回复一起作废。
 - **本地规则决策层**：最终语音转写先经过 `decider.js`，不调用模型：过滤纯标点/语气词，识别中文和英文的「挂断」「停」「重说一遍」。没命中确定指令的句子才交给梁圣。
+- **电脑指令直通 CUA**：说「向下滚动」「复制」「保存」「刷新」「下一个标签页」「按 Ctrl+C」「输入xxx」这类明确指令时，宿主读取当前前台窗口，直接调用该通话 Agent 的 `cua_run_code` 工具执行——不经过梁圣，不发对话消息，也不产生 DSH 对话轮次。需要该应用已在 CUA 里授权；DSH 自己在前台时不会盲按键。
 - **像电话一样的音色**：回复用 Edge 在线 TTS 的男声「云健」（`zh-CN-YunjianNeural`）；合成失败时自动退回 Windows 本机的 Huihui 中文语音。
 - **独立角色**：会话预设叫「梁圣」，有自己的性格与说话方式；语音会话和普通文字对话的上下文分开存档。
 
@@ -116,6 +117,7 @@ dsh plugin --profile desktop add D:\dsh\dsh-skydive
 
 - **Windows only**：朗读播放使用 PowerShell + .NET WPF MediaPlayer；TTS 回退使用 Windows SAPI。
 - 回声过滤是规则启发式，不是声学回声消除；外放音量特别大时仍可能把自己的一两句话收进来。
+- 电脑直通指令只覆盖固定短指令。像「点击发送」「打开微信」「把这个删掉」需要先看屏幕找目标，仍然交给梁圣调用 computer-use，不能凭词表直接点。
 - 在线 Edge TTS 的文本会发送给微软；语音识别在本地完成。
 - 模型需要单独下载；仓库没有包含语音模型。
 - 电话主会话和子 agent 都有完全权限；这是为了让后台任务不必反复弹审批，使用前请知悉。
@@ -138,6 +140,7 @@ python voice_worker.py --wav D:\path\sample.wav
 client.js                     侧边栏按钮与工作区/会话启动
 index.js                      宿主：worker、会话 prompt、流式回复、TTS、HTTP 路由
 decider.js                    中英文、零模型调用的小指令/回声/噪声决策
+desktop_foreground.ps1        读取当前前台窗口的 exe/title，供直通 CUA 用
 voice_worker.py               独立麦克风 + SenseVoice 进程
 voice_play_mp3.ps1            Edge TTS MP3 播放
 voice_speak.ps1               Windows SAPI 回退
