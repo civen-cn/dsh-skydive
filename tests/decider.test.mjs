@@ -6,7 +6,7 @@ const words = {
   zhHangup: ['挂断', '请挂断', '挂了吧', '结束通话', '不聊了', '把电话挂了吧', '梁圣，请挂断。'],
   enHangup: ['hang up', 'hang up please', 'please hang up', 'end the call', 'can you end the call?', 'Liang Sheng, hang up now.'],
   zhStopStrong: ['别说了', '不要说了', '停止播报', '闭嘴', '请安静', '好了别说了'],
-  enStopStrong: ['stop talking', 'stop speaking please', 'be quiet', 'shut up', 'that is enough'],
+  enStopStrong: ['stop talking', 'stop speaking please', 'be quiet', 'shut up', 'that is enough', "that's enough"],
   zhStopSoft: ['停', '停一下', '等一下', 'pause', '等等'],
 }
 

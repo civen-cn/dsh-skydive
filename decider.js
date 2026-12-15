@@ -30,7 +30,7 @@ const ZH_REPEAT = /^(?:再说(?:一遍|一次|一下)|再讲(?:一遍|一次|一
 
 const EN_HANGUP = /^(?:hang\s*up|end\s+(?:the\s+)?(?:call|phone\s+call|voice\s+call|voice\s+chat|chat)|disconnect|close\s+(?:the\s+)?call|drop\s+the\s+call)$/i
 
-const EN_STOP_STRONG = /^(?:stop\s+(?:talking|speaking|reading)|be\s+(?:quiet|silent)|shut\s+up|silence|that(?:\s+is|'s)?\s+enough|enough(?:\s+already)?|stop\s+it)$/i
+const EN_STOP_STRONG = /^(?:stop\s+(?:talking|speaking|reading)|be\s+(?:quiet|silent)|shut\s+up|silence|that(?:\s+is|s)?\s+enough|enough(?:\s+already)?|stop\s+it)$/i
 const EN_STOP_SOFT = /^(?:stop|pause|hold\s+on|hang\s+on|wait(?:\s+(?:a|one)\s+(?:second|sec|moment|minute))?|give\s+me\s+(?:a|one)\s+(?:second|moment)|one\s+moment)$/i
 
 const EN_REPEAT = /^(?:repeat(?:\s+(?:that|it))?|say\s+(?:that|it)\s+again|say\s+again|come\s+again|pardon(?:\s+me)?|what(?:\s+did\s+you\s+say|\s+was\s+that)?|i\s+(?:didn'?t|couldn'?t|can'?t)\s+(?:catch|hear)\s+(?:that|you)(?:\s+again)?)$/i
