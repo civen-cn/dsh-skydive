@@ -1,0 +1,19 @@
+# Local Python caches and runtime files
+__pycache__/
+*.py[cod]
+*.part
+
+# Logs and local test artifacts
+*.log
+tmp/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Never commit real credentials
+.env
+.env.*
+*.credentials*

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Voice call button">
+  <path d="M26.5 20.1v3.3c0 1.2-1 2.2-2.2 2.2-2.6-.2-5.1-1.1-7.3-2.7-2-1.4-3.7-3.2-5-5.2-1.4-2.2-2.2-4.7-2.4-7.3 0-1.2 1-2.2 2.2-2.2h3.3c1.1 0 2 .8 2.1 1.9.1 1 .3 1.9.7 2.8.2.6.1 1.3-.4 1.8l-1.4 1.4c1.2 2.3 3.1 4.2 5.4 5.4l1.4-1.4c.5-.5 1.2-.6 1.8-.4.9.3 1.8.6 2.8.7 1.1.1 1.9 1 1.9 2.1Z"
+        transform="translate(-1 -1) scale(1.08)"
+        fill="none" stroke="#4d6bfe" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M25.2 6.7c2.2 1.3 3.8 3.2 4.6 5.5" fill="none" stroke="#4d6bfe" stroke-opacity=".55" stroke-width="1.8" stroke-linecap="round"/>
+  <circle cx="29.8" cy="16.4" r="1.5" fill="#4d6bfe" fill-opacity=".55"/>
+</svg>

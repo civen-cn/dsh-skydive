@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "dsh-skydive",
+    "description": "Voice phone plugin for Liang Sheng: a sidebar call button, an independent background listener and spoken replies; Liang Sheng is the main conversational agent that dispatches worker subagents and cuts off an old reply when a new instruction arrives."
+  }
+}

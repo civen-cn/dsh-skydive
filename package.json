@@ -1,0 +1,51 @@
+{
+  "name": "dsh-skydive",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Independent phone voice for DeepSeek Harness: a main agent that keeps talking to you while background subagents do the work.",
+  "license": "MIT",
+  "author": "tanjiu",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "voice",
+    "voice-agent",
+    "speech",
+    "windows"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "README.md",
+    "LICENSE",
+    "icon.svg",
+    "voice_worker.py",
+    "voice_speak.ps1",
+    "voice_play_mp3.ps1",
+    "vendor/**"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  }
+}

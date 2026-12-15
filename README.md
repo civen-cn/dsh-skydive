@@ -1,0 +1,162 @@
+# dsh-skydive · 梁圣电话语音
+
+给 DeepSeek Harness 装一部能“边聊边办事”的电话：**梁圣**留在线上负责听你说话、回应、调度和汇报；真正耗时的任务交给后台的**子 agent** 去做。收音在独立的 Python 进程里，不依赖 DSH 窗口是否聚焦。
+
+> Status: **0.1.0** · Windows · DSH Desktop `0.3.0-rc.2` / Python `3.12` 上验证
+>
+> [English summary](#english-summary) · [安装](#安装) · [使用](#使用) · [发布与收录](docs/PUBLISHING.md)
+
+<p align="center"><img src="icon.svg" width="88" alt="dsh-skydive icon"></p>
+
+## 它能做什么
+
+- **独立后台收音**：点击左侧边栏「呼叫梁圣」后，`voice_worker.py` 用 `sounddevice` 打开麦克风，SenseVoice（`sherpa-onnx`）在本地识别。切到浏览器、最小化 DSH 都不会停麦。
+- **主 agent 不被任务占住**：梁圣是主对话 agent，只负责交流与调度；遇到任务，用 `subagent` 派给后台的「梁圣执行员」（`voice-worker` 预设）。`subagent` 马上返回，梁圣继续在线。
+- **中途跟进**：主 agent 用 `list_agents` 查进度，用 `send_message` 转达你的补充/改口，用 `interrupt_agent` 叫停正在干活的子 agent；子 agent 完成时的通知也会回到对话里。
+- **新指令打断旧播报**：你在聊天框发出新指令、或语音转写进入主会话时，正在播放的回复立刻停止，没播的队列、还在合成的旧回复一起作废。
+- **像电话一样的音色**：回复用 Edge 在线 TTS 的男声「云健」（`zh-CN-YunjianNeural`）；合成失败时自动退回 Windows 本机的 Huihui 中文语音。
+- **独立角色**：会话预设叫「梁圣」，有自己的性格与说话方式；语音会话和普通文字对话的上下文分开存档。
+
+## 架构
+
+```text
+麦克风（系统默认输入）
+      │  16 kHz PCM
+      ▼
+voice_worker.py ── SenseVoice 本地识别 ── JSON 行 ──► DSH 插件宿主 index.js
+                                                        │
+                                       sessionController.prompt
+                                                        ▼
+                                            梁圣（voice-call 预设，主 agent）
+                                             │  subagent（立即返回）
+                                             ├──────────────► 梁圣执行员（voice-worker）
+                                             │                  └─ 读写文件 / 终端 / CUA / 调研…
+                                             │
+                                             └─ llm/stream ──► Edge TTS（云健）──► 扬声器
+```
+
+- 主会话和子会话都自动使用 `danger-full-access`，输入由主 agent 调度；主会话推理等级自动设为 Low。
+- 用户发新指令时，宿主会终止当前朗读进程、清空未播队列并让旧流式回复失效；因此不会追着念已经过时的内容。
+- **目前是半双工语音**：朗读时会暂停麦克风（避免把自己的声音当用户），朗读完自动恢复；聊天框里的新指令可以立即打断。纯语音“抢话”还没有实现。
+
+更多实现细节见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+
+## 安装
+
+### 1. 准备
+
+- Windows 10/11；DeepSeek Harness Desktop `0.3.0-rc.2` 或兼容的 `0.3.x`。
+- Python 3.12 x64（本仓库 `vendor/` 随包带了该版本的 Windows 依赖）。Python 需要在 `PATH` 中；也可以用环境变量 `DSHVC_PYTHON` 指定 python.exe。
+- 联网用于 Edge TTS。`dsh-voice-mode` **不需要启用或运行**。
+
+### 2. 安装插件
+
+在 DSH 的 **插件 → 添加插件** 里填入本仓库地址（或本地目录）：
+
+```text
+https://github.com/<你的 GitHub 用户名>/dsh-skydive
+```
+
+本地目录安装（开发 / 离线）：选择本目录，例如 `D:\dsh\dsh-skydive`。
+
+安装后刷新页面，左下角应出现「呼叫梁圣」按钮；Agent 预设里应出现「梁圣」和「梁圣执行员」。在开发环境里也可以用命令行安装本地目录（profile 名按自己的来）：
+
+```powershell
+dsh plugin --profile desktop add D:\dsh\dsh-skydive
+```
+
+> 本仓库是一个**自包含的单 bundle**：电话按钮、主/子 agent 预设都在 `cordis.patch.yml` 里。无需再安装以前的 `@local/voice-agent-preset` 或 `@local/voice-call-button`。
+
+### 3. 准备识别模型
+
+语音识别模型不随仓库提交，需要下面任意一种方式：
+
+**A. 如果本机以前下载过 `dsh-voice-mode` 的 SenseVoice 模型**，插件会自动使用：
+
+```text
+%LOCALAPPDATA%\dsh-voice-mode\models\csukuangfj\sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17
+```
+
+**B. 用脚本下载到默认目录**（PowerShell）：
+
+```powershell
+.\scripts\install-model.ps1
+```
+
+脚本会从 Hugging Face 下载 `model.int8.onnx` 和 `tokens.txt` 到
+`%LOCALAPPDATA%\dsh-skydive\models\sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17`。如果访问 huggingface 困难，可以设置环境变量 `DSHVC_MODEL_MIRROR=https://hf-mirror.com/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main` 再运行。
+
+也可以把已有模型放到任意目录，并设置 `DSHVC_MODEL_DIR` 指向它。
+
+### 4. 运行
+
+点击左下角 **呼叫梁圣**。插件会在名为「语音对话」的工作区里打开（或新建）会话，自动开始通话：
+
+- 说一句「梁圣，帮我看看……」；需要动手的事，梁圣会先回应，然后派给后台执行员。
+- 问「进度怎么样了」：梁圣查 `list_agents` 后口语汇报。
+- 要改要求：直接说；要停掉子 agent：说「停」。
+- 说「挂断」或点红色电话按钮可以结束收听；不说话时不会自动结束。
+
+第一次启动时如果默认麦克风不对，可以用环境变量 `DSHVC_INPUT_DEVICE` 填 `sounddevice` 的设备编号；默认用系统默认输入。
+
+## 配置（环境变量）
+
+| 变量 | 用途 |
+|---|---|
+| `DSHVC_PYTHON` | 指定 python.exe（默认用 `PATH` 上的 `python`） |
+| `DSHVC_MODEL_DIR` | SenseVoice 模型目录（含 `model.int8.onnx`、`tokens.txt`） |
+| `DSHVC_INPUT_DEVICE` | 输入设备编号 |
+| `DSHVC_EDGE_VOICE` | Edge TTS 音色，默认 `zh-CN-YunjianNeural`（云健，男声） |
+| `DSHVC_WORKSPACE_DIR` | 电话工作区路径，默认 `%USERPROFILE%\语音对话` |
+
+这些变量需要设置在启动 DSH 的环境中。没有做设置界面；改配置后重开 DSH 生效。
+
+## 已知限制
+
+- **Windows only**：朗读播放使用 PowerShell + .NET WPF MediaPlayer；TTS 回退使用 Windows SAPI。
+- **半双工**：朗读期间不收音（聊天框文字可以打断，语音不行）。
+- 在线 Edge TTS 的文本会发送给微软；语音识别在本地完成。
+- 模型需要单独下载；仓库没有包含语音模型。
+- 电话主会话和子 agent 都有完全权限；这是为了让后台任务不必反复弹审批，使用前请知悉。
+- 自动测试还很少。合并前以实际 DSH 会话测试为准。
+
+## 开发
+
+```powershell
+node --check index.js
+node --check client.js
+python -m py_compile voice_worker.py
+# 识别器离线自测（任意 16k/单声道 WAV；非严格格式也能转）：
+python voice_worker.py --wav D:\path\sample.wav
+```
+
+目录：
+
+```text
+client.js                     侧边栏按钮与工作区/会话启动
+index.js                      宿主：worker、会话 prompt、流式回复、TTS、HTTP 路由
+voice_worker.py               独立麦克风 + SenseVoice 进程
+voice_play_mp3.ps1            Edge TTS MP3 播放
+voice_speak.ps1               Windows SAPI 回退
+cordis.patch.yml              按钮插件 + 两个 Agent 预设
+locale/                       插件市场展示文案
+vendor/                       随包 Python 依赖 + msedge-tts.cjs
+scripts/                      模型下载 / 市场索引生成辅助
+docs/                         架构与发布收录说明
+requirements.txt              Python 依赖清单（用于重建 vendor）
+```
+
+## 安全与数据
+
+- 音频 → SenseVoice 本机识别；模型与推理都在本机。
+- 回复文本 → 微软 Edge TTS（在线）用于朗读。文本会离开本机。
+- 主/子 agent 使用 `danger-full-access`，能执行命令、改文件、操作电脑；梁圣会按照你的语音指令直接行动。
+- 没有遥测或额外上传逻辑。
+
+## English summary
+
+**dsh-skydive** is a Windows voice-phone plugin for DeepSeek Harness. Click the sidebar phone button to start an independent Python microphone listener. The conversational main agent (梁圣) delegates actionable work to background worker subagents, reports their progress, relays follow-ups and can interrupt them. Spoken replies use Edge TTS (Yunjian male voice) with a local Windows TTS fallback. New instructions cancel the old speech immediately. Voice is half-duplex: the mic is paused during playback.
+
+## License
+
+[MIT](LICENSE)
