@@ -14,7 +14,7 @@
 
 ![DeepSeek Harness 中与梁圣的语音/文字会话截图](docs/assets/voice-chat.png)
 
-<p align="center"><img src="docs/assets/call-button.png" width="67" alt="左侧栏的电话按钮（通话中为红色）"><br><sub>左侧栏底部的电话按钮：通话中为红色，点一下挂断</sub></p>
+<p align="center"><img src="docs/assets/call-button.png" width="560" alt="左侧栏底部的电话触发按钮：空闲时是电话图标，点它呼叫梁圣"><br><sub>触发按钮在左侧栏最下方：空闲时是电话图标，点一下呼叫梁圣；通话中会变红，再点一下挂断</sub></p>
 
 ## 它能做什么
 
