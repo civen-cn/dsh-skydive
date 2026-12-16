@@ -8,6 +8,14 @@
 
 <p align="center"><img src="icon.svg" width="88" alt="dsh-skydive icon"></p>
 
+## 使用截图
+
+在 DeepSeek Harness 里点左下角的电话按钮，就会在「语音对话」工作区呼叫梁圣；也可以像普通对话一样直接打字。
+
+![DeepSeek Harness 中与梁圣的语音/文字会话截图](docs/assets/voice-chat.png)
+
+<p align="center"><img src="docs/assets/call-button.png" width="67" alt="左侧栏的电话按钮（通话中为红色）"><br><sub>左侧栏底部的电话按钮：通话中为红色，点一下挂断</sub></p>
+
 ## 它能做什么
 
 - **独立后台收音**：点击左侧边栏「呼叫梁圣」后，`voice_worker.py` 用 `sounddevice` 打开麦克风，SenseVoice（`sherpa-onnx`）在本地识别。切到浏览器、最小化 DSH 都不会停麦。
