@@ -1,0 +1,76 @@
+{
+  "format": 1,
+  "title": {
+    "en": "dsh-skydive projects",
+    "zh": "dsh-skydive 插件索引"
+  },
+  "description": {
+    "en": "Official self-hosted index for the dsh-skydive plugin.",
+    "zh": "dsh-skydive 插件作者维护的索引源。"
+  },
+  "metadata": {
+    "categories": {
+      "voice": {
+        "title": {
+          "en": "Voice",
+          "zh": "语音"
+        }
+      }
+    },
+    "labels": {
+      "windows": {
+        "title": {
+          "en": "Windows",
+          "zh": "Windows"
+        }
+      }
+    }
+  },
+  "plugins": [
+    {
+      "name": "dsh-skydive",
+      "title": {
+        "en": "dsh-skydive - 梁圣 phone voice",
+        "zh": "dsh-skydive · 梁圣电话语音"
+      },
+      "description": {
+        "en": "Independent phone voice for DeepSeek Harness: a main agent that keeps talking to you while background subagents do the work.",
+        "zh": "DeepSeek Harness 的独立后台电话语音：梁圣负责对话与调度，后台子 agent 执行任务。"
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlZvaWNlIGNhbGwgYnV0dG9uIj4KICA8cGF0aCBkPSJNMjYuNSAyMC4xdjMuM2MwIDEuMi0xIDIuMi0yLjIgMi4yLTIuNi0uMi01LjEtMS4xLTcuMy0yLjctMi0xLjQtMy43LTMuMi01LTUuMi0xLjQtMi4yLTIuMi00LjctMi40LTcuMyAwLTEuMiAxLTIuMiAyLjItMi4yaDMuM2MxLjEgMCAyIC44IDIuMSAxLjkuMSAxIC4zIDEuOS43IDIuOC4yLjYuMSAxLjMtLjQgMS44bC0xLjQgMS40YzEuMiAyLjMgMy4xIDQuMiA1LjQgNS40bDEuNC0xLjRjLjUtLjUgMS4yLS42IDEuOC0uNC45LjMgMS44LjYgMi44LjcgMS4xLjEgMS45IDEgMS45IDIuMVoiCiAgICAgICAgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoLTEgLTEpIHNjYWxlKDEuMDgpIgogICAgICAgIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzRkNmJmZSIgc3Ryb2tlLXdpZHRoPSIyLjEiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0yNS4yIDYuN2MyLjIgMS4zIDMuOCAzLjIgNC42IDUuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNGQ2YmZlIiBzdHJva2Utb3BhY2l0eT0iLjU1IiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPGNpcmNsZSBjeD0iMjkuOCIgY3k9IjE2LjQiIHI9IjEuNSIgZmlsbD0iIzRkNmJmZSIgZmlsbC1vcGFjaXR5PSIuNTUiLz4KPC9zdmc+Cg==",
+      "author": "tanjiu",
+      "homepage": "https://github.com/civen-cn/dsh-skydive",
+      "repository": {
+        "url": "https://github.com/civen-cn/dsh-skydive"
+      },
+      "metadata": {
+        "category": "voice",
+        "labels": [
+          "windows"
+        ],
+        "keywords": [
+          "dsh-plugin",
+          "deepseek-harness",
+          "voice",
+          "voice-agent",
+          "speech",
+          "windows"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1797379596,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/civen-cn/dsh-skydive",
+            "commit": "0529210e94751e058dc2dad2b4a663d742809cc4"
+          },
+          "engines": {
+            "dsh": "^0.3.0-rc.2"
+          }
+        }
+      ]
+    }
+  ]
+}
