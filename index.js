@@ -265,12 +265,14 @@ export function apply(ctx) {
   function buildDesktopCuaCode(command, foreground) {
     const exe = JSON.stringify(String(foreground.exe).toLowerCase())
     const base = JSON.stringify(path.win32.basename(String(foreground.exe)).toLowerCase())
+    const proc = JSON.stringify(String(foreground.processName || '').toLowerCase())
     const title = JSON.stringify(String(foreground.title ?? ''))
     const lines = [
       'const __apps = await cua.listApps()',
       `const __exe = ${exe}`,
       `const __base = ${base}`,
-      'const __appInfo = __apps.find(a => String(a.id).toLowerCase() === __exe) || __apps.find(a => String(a.id).toLowerCase().split(/[\\\\/]/).pop() === __base)',
+      `const __proc = ${proc}`,
+      'const __appInfo = __apps.find(a => String(a.id).toLowerCase() === __exe) || __apps.find(a => String(a.id).toLowerCase().split(/[\\\\/]/).pop() === __base) || (__proc ? __apps.find(a => String(a.displayName || "").toLowerCase() === __proc) : undefined)',
       'if (!__appInfo) throw new Error("foreground app is not available through cua.listApps()")',
       'const __app = await cua.getApp(__appInfo.id)',
       'const __windows = await __app.getWindows()',
@@ -694,9 +696,14 @@ export function apply(ctx) {
     req.on('error', reject)
   })
 
-  const webServer = typeof ctx.get === 'function' ? ctx.get('webServer') : ctx.webServer
   const routeDisposers = []
-  if (webServer && typeof webServer.register === 'function') {
+  let routesRegistered = false
+  let routeTimer = null
+  let routeAttempts = 0
+
+  function registerVoiceRoutes(webServer) {
+    if (routesRegistered) return true
+    if (!webServer || typeof webServer.register !== 'function') return false
     try {
       routeDisposers.push(webServer.register({
         kind: 'exact',
@@ -746,14 +753,47 @@ export function apply(ctx) {
           sendJson(res, 200, statusPayload())
         },
       }))
+      routesRegistered = true
+      log('voice routes registered')
+      return true
     } catch (error) {
       log('web server route registration failed', String(error))
+      for (const dispose of routeDisposers.splice(0)) {
+        try { dispose?.() } catch (cleanupError) {}
+      }
+      return false
     }
-  } else {
-    log('webServer unavailable')
+  }
+
+  function tryRegisterVoiceRoutes() {
+    const webServer = typeof ctx.get === 'function' ? ctx.get('webServer') : ctx.webServer
+    if (!registerVoiceRoutes(webServer)) return false
+    if (routeTimer) {
+      clearInterval(routeTimer)
+      routeTimer = null
+    }
+    if (routeAttempts > 0) log('voice routes registered after retry', routeAttempts)
+    return true
+  }
+
+  if (!tryRegisterVoiceRoutes()) {
+    // On a clean Desktop boot this plugin may apply before the web carrier
+    // exists. ctx.get('webServer') becomes available once the server
+    // initializes; poll briefly instead of losing the routes forever.
+    log('webServer unavailable; retrying')
+    routeTimer = setInterval(() => {
+      routeAttempts += 1
+      if (tryRegisterVoiceRoutes()) return
+      if (routeAttempts >= 120) {
+        clearInterval(routeTimer)
+        routeTimer = null
+        log('webServer unavailable after retries')
+      }
+    }, 500)
   }
 
   ctx.effect(() => () => {
+    if (routeTimer) clearInterval(routeTimer)
     for (const dispose of routeDisposers) {
       try { dispose?.() } catch (error) {}
     }
