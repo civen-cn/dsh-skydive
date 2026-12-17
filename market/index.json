@@ -28,7 +28,7 @@
   },
   "plugins": [
     {
-      "name": "dsh-skydive",
+      "name": "@civen-cn/dsh-skydive",
       "title": {
         "en": "dsh-skydive - 梁圣 phone voice",
         "zh": "dsh-skydive · 梁圣电话语音"
@@ -60,11 +60,11 @@
       "versions": [
         {
           "version": "0.1.0",
-          "publishTimestamp": 1797379596,
+          "publishTimestamp": 1797520481,
           "source": {
             "type": "git",
             "url": "https://github.com/civen-cn/dsh-skydive",
-            "commit": "0529210e94751e058dc2dad2b4a663d742809cc4"
+            "commit": "1ef525cf7ce9ae4a3028122a56992b9bbed3dc20"
           },
           "engines": {
             "dsh": "^0.3.0-rc.2"
