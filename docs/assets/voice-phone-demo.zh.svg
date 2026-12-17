@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="460" viewBox="0 0 720 460" role="img" aria-labelledby="title desc">
+  <title id="title">dsh-skydive 操作演示动画</title>
+  <desc id="desc">点一下侧栏的电话按钮呼叫梁圣；说一句要办的事；梁圣在电话里继续听，后台执行员完成任务并回来汇报。这是流程示意动画，不是真实录屏。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#e7f2ff"/>
+      <stop offset="1" stop-color="#dfe4ff"/>
+    </linearGradient>
+    <linearGradient id="taskbg" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#f5faff"/>
+      <stop offset="1" stop-color="#eef5ff"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-30%" width="140%" height="180%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#26457b" flood-opacity=".16"/>
+    </filter>
+    <clipPath id="windowClip">
+      <rect x="24" y="52" width="672" height="390" rx="18"/>
+    </clipPath>
+    <style>
+      text { font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif; fill: #1a2942; }
+      .title { text-anchor: middle; font-size: 25px; font-weight: 700; letter-spacing: .2px; }
+      .small { font-size: 13px; fill: #64748b; }
+      .tiny { font-size: 11px; fill: #7a889e; }
+      .sidebar { font-size: 14px; fill: #45556b; }
+      .brand { font-size: 13px; font-weight: 700; letter-spacing: .4px; fill: #1d2a3d; }
+      .headerTitle { font-size: 18px; font-weight: 700; }
+      .pill { font-size: 12px; font-weight: 600; fill: #255bc4; }
+      .bubble { font-size: 15px; }
+      .workerTitle { font-size: 14px; font-weight: 700; fill: #1d4f9a; }
+      .workerText { font-size: 13px; fill: #3e5675; }
+      .done { fill: #197b49; font-weight: 700; }
+
+      .anim { animation-duration: 10s; animation-iteration-count: infinite; animation-timing-function: ease-in-out; animation-fill-mode: both; }
+      .h1 { animation-name: h1; }
+      .h2 { animation-name: h2; }
+      .idleHint { animation-name: idleHint; }
+      .userBubble { animation-name: userBubble; }
+      .replyA { animation-name: replyA; }
+      .task { animation-name: task; }
+      .work { animation-name: work; }
+      .taskDone { animation-name: taskDone; }
+      .replyB { animation-name: replyB; }
+      .phoneIdle { animation-name: phoneIdle; }
+      .phoneActive { animation-name: phoneActive; }
+      .pulse { animation: pulse 2s ease-out infinite; transform-origin: center; transform-box: fill-box; }
+      .wave { animation: wave 1.1s ease-in-out infinite alternate; transform-origin: center; transform-box: fill-box; }
+      .w2 { animation-delay: .18s; }
+      .w3 { animation-delay: .36s; }
+      .w4 { animation-delay: .54s; }
+
+      @keyframes h1 { 0%,14% {opacity:1} 20%,100% {opacity:0} }
+      @keyframes h2 { 0%,14% {opacity:0} 20%,100% {opacity:1} }
+      @keyframes idleHint { 0%,17% {opacity:1} 23%,100% {opacity:0} }
+      @keyframes userBubble { 0%,23% {opacity:0; transform:translateY(5px)} 30%,100% {opacity:1; transform:none} }
+      @keyframes replyA { 0%,35% {opacity:0; transform:translateY(5px)} 42%,68% {opacity:1; transform:none} 73%,100% {opacity:0; transform:translateY(-3px)} }
+      @keyframes task { 0%,44% {opacity:0; transform:translateY(5px)} 50%,100% {opacity:1; transform:none} }
+      @keyframes work { 0%,45% {opacity:1} 78%,100% {opacity:0} }
+      @keyframes taskDone { 0%,78% {opacity:0} 84%,100% {opacity:1} }
+      @keyframes replyB { 0%,78% {opacity:0; transform:translateY(5px)} 84%,100% {opacity:1; transform:none} }
+      @keyframes phoneIdle { 0%,17% {opacity:1} 22%,100% {opacity:0} }
+      @keyframes phoneActive { 0%,18% {opacity:0} 23%,100% {opacity:1} }
+      @keyframes pulse { 0% {opacity:.55; transform:scale(1)} 70% {opacity:0; transform:scale(1.85)} 100% {opacity:0} }
+      @keyframes wave { from {transform:scaleY(.45); opacity:.55} to {transform:scaleY(1); opacity:1} }
+      @media (prefers-reduced-motion:reduce) { .anim,.pulse,.wave {animation:none} .h2,.userBubble,.task,.replyB {opacity:1} .h1,.idleHint,.replyA,.work,.phoneIdle {opacity:0} .phoneActive,.taskDone {opacity:1} }
+    </style>
+  </defs>
+
+  <rect width="720" height="460" rx="26" fill="url(#bg)"/>
+  <text class="title anim h1" x="360" y="35">点一下电话，呼叫梁圣</text>
+  <text class="title anim h2" x="360" y="35">说一句，剩下的交给后台执行员</text>
+
+  <rect x="24" y="52" width="672" height="390" rx="18" fill="#fff" filter="url(#shadow)"/>
+  <g clip-path="url(#windowClip)">
+    <rect x="24" y="52" width="172" height="390" fill="#f8fafd"/>
+    <line x1="196" y1="52" x2="196" y2="442" stroke="#e4ebf6"/>
+
+    <circle cx="45" cy="84" r="8" fill="#1f5cff"/>
+    <text class="brand" x="60" y="89">deepseek HARNESS</text>
+    <text class="sidebar" x="43" y="139">新会话</text>
+    <rect x="34" y="162" width="148" height="34" rx="9" fill="#eaf2ff"/>
+    <circle cx="49" cy="179" r="4" fill="#2d76df"/>
+    <text class="sidebar" x="61" y="184">语音对话</text>
+    <text class="tiny" x="43" y="226">正在和梁圣通话</text>
+
+    <g class="anim phoneIdle">
+      <rect x="38" y="354" width="58" height="58" rx="18" fill="#edf4ff"/>
+      <path d="M54 375c3 8 8 13 16 16l5-5c1-1 2-1 4-1l7 2c1 1 2 2 2 3v7c0 2-2 4-4 4-15-1-26-12-28-27 0-2 2-4 4-4h7c2 0 3 1 4 2l2 7c0 1 0 2-1 3Z" fill="#2e6be6"/>
+      <text class="pill" x="107" y="390">呼叫梁圣</text>
+    </g>
+    <g class="anim phoneActive">
+      <circle class="pulse" cx="67" cy="383" r="32" fill="none" stroke="#e15b5b" stroke-width="2"/>
+      <rect x="38" y="354" width="58" height="58" rx="18" fill="#fde5e5"/>
+      <path d="M54 375c3 8 8 13 16 16l5-5c1-1 2-1 4-1l7 2c1 1 2 2 2 3v7c0 2-2 4-4 4-15-1-26-12-28-27 0-2 2-4 4-4h7c2 0 3 1 4 2l2 7c0 1 0 2-1 3Z" fill="#d64040"/>
+      <text class="pill" x="107" y="390">通话中</text>
+    </g>
+
+    <rect x="219" y="70" width="145" height="30" rx="10" fill="#f1f5fb"/>
+    <text class="headerTitle" x="233" y="92">语音对话</text>
+    <circle cx="380" cy="86" r="4" fill="#24a76a"/>
+    <text class="pill" x="391" y="90" style="fill:#207d55">梁圣 · 通话中</text>
+    <text class="tiny" x="618" y="89">后台执行员 1 个</text>
+    <line x1="196" y1="114" x2="696" y2="114" stroke="#e7eef8"/>
+
+    <g class="anim idleHint">
+      <text x="444" y="238" text-anchor="middle" style="font-size:21px;font-weight:600;fill:#48627f">点左下角电话，开始说话</text>
+      <text x="444" y="269" text-anchor="middle" style="font-size:14px;fill:#7b90a8">听你说 → 派活给执行员 → 回来汇报</text>
+    </g>
+
+    <g class="anim userBubble">
+      <rect x="355" y="130" width="310" height="63" rx="15" fill="#e8efff"/>
+      <text class="bubble" x="372" y="157">帮我把书签「项目草稿」</text>
+      <text class="bubble" x="372" y="180">改成「项目文档」，保留网址。</text>
+    </g>
+
+    <g class="anim replyA">
+      <rect x="219" y="208" width="346" height="52" rx="13" fill="#f6f8fc" stroke="#e6edf7"/>
+      <text class="bubble" x="235" y="240">好，我派执行员去改。你继续说，我听着。</text>
+    </g>
+
+    <g class="anim task">
+      <rect x="219" y="276" width="446" height="88" rx="14" fill="url(#taskbg)" stroke="#c6daf7"/>
+      <circle cx="239" cy="299" r="5" fill="#2f75dd"/>
+      <text class="workerTitle" x="252" y="304">后台执行员</text>
+      <text class="workerText" x="252" y="327">定位「项目草稿」 → 改名 → 回读网址</text>
+      <g class="anim work">
+        <circle cx="409" cy="352" r="3" fill="#2f75dd"/>
+        <text class="workerText" x="419" y="356" style="fill:#2b65bc">工作中…</text>
+        <rect x="479" y="348" width="120" height="7" rx="3.5" fill="#d5e6ff"/>
+        <rect x="479" y="348" width="82" height="7" rx="3.5" fill="#4d8be6"/>
+      </g>
+      <g class="anim taskDone">
+        <text class="workerText done" x="252" y="354">✓ 已改名    ✓ 网址没变    ✓ 已回读</text>
+      </g>
+    </g>
+
+    <g class="anim replyB">
+      <rect x="219" y="376" width="446" height="46" rx="13" fill="#edf8f2" stroke="#bfe4d0"/>
+      <text class="bubble" x="235" y="405" style="fill:#175a37">改好了：项目草稿 → 项目文档，网址没变。</text>
+    </g>
+
+    <g transform="translate(628 152)">
+      <rect x="0" y="0" width="4" height="14" rx="2" fill="#69a1ef"/>
+      <rect class="wave w2" x="8" y="-3" width="4" height="20" rx="2" fill="#69a1ef"/>
+      <rect class="wave w3" x="16" y="-7" width="4" height="28" rx="2" fill="#69a1ef"/>
+      <rect class="wave w4" x="24" y="-2" width="4" height="18" rx="2" fill="#69a1ef"/>
+      <text class="tiny" x="0" y="37">在听</text>
+    </g>
+  </g>
+  <rect x="24" y="52" width="672" height="390" rx="18" fill="none" stroke="#d1dff2"/>
+  <text class="tiny" x="360" y="454" text-anchor="middle">演示动画 · 流程示意，非实际录屏</text>
+</svg>

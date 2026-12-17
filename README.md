@@ -16,6 +16,12 @@
 
 <p align="center"><img src="docs/assets/call-button.png" width="560" alt="左侧栏底部的电话触发按钮：空闲时是电话图标，点它呼叫梁圣"><br><sub>触发按钮在左侧栏最下方：空闲时是电话图标，点一下呼叫梁圣；通话中会变红，再点一下挂断</sub></p>
 
+### 操作演示
+
+<p align="center"><img src="docs/assets/voice-phone-demo.zh.svg" width="680" alt="操作演示：点电话呼叫梁圣，说出请求，梁圣继续通话并把任务交给后台执行员，执行员完成后回来汇报。流程示意动画，非真实录屏。"></p>
+
+上面的操作演示是流程示意动画（非真实录屏），展示的是我们的核心分工：**梁圣一直留在线上，后台执行员把事办完再回来汇报**。
+
 ## 它能做什么
 
 - **独立后台收音**：点击左侧边栏「呼叫梁圣」后，`voice_worker.py` 用 `sounddevice` 打开麦克风，SenseVoice（`sherpa-onnx`）在本地识别。切到浏览器、最小化 DSH 都不会停麦。
