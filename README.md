@@ -2,7 +2,7 @@
 
 给 DeepSeek Harness 装一部能“边聊边办事”的电话：**梁圣**留在线上负责听你说话、回应、调度和汇报；真正耗时的任务交给后台的**子 agent** 去做。收音在独立的 Python 进程里，不依赖 DSH 窗口是否聚焦。
 
-> Status: **0.1.0** · Windows · DSH Desktop `0.3.0-rc.2` / Python `3.12` 上验证
+> Status: **0.1.0** · npm 包名 **`@civen-cn/dsh-skydive`** · Windows · DSH Desktop `0.3.0-rc.2` / Python `3.12` 上验证
 >
 > [English summary](#english-summary) · [安装](#安装) · [使用](#使用) · [发布与收录](docs/PUBLISHING.md)
 
@@ -61,10 +61,10 @@ voice_worker.py ── SenseVoice 本地识别 ── JSON 行 ──► DSH 插
 
 ### 2. 安装插件
 
-在 DSH 的 **插件 → 添加插件** 里填入本仓库地址（或本地目录）：
+在 DSH 的 **插件 → 添加插件** 里填入本仓库地址（发布后也可以填 npm 包名 `@civen-cn/dsh-skydive`）：
 
 ```text
-https://github.com/<你的 GitHub 用户名>/dsh-skydive
+https://github.com/civen-cn/dsh-skydive
 ```
 
 本地目录安装（开发 / 离线）：选择本目录，例如 `D:\dsh\dsh-skydive`。

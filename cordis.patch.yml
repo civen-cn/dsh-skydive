@@ -1,6 +1,6 @@
 - insert:
     - id: voice-call-button
-      name: dsh-skydive
+      name: '@civen-cn/dsh-skydive'
 - insert:
     - id: preset-voice-call
       name: '@deepseek-ai/dsh-agent-preset'

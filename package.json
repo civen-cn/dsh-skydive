@@ -1,10 +1,18 @@
 {
-  "name": "dsh-skydive",
+  "name": "@civen-cn/dsh-skydive",
   "version": "0.1.0",
   "type": "module",
   "description": "Independent phone voice for DeepSeek Harness: a main agent that keeps talking to you while background subagents do the work.",
   "license": "MIT",
   "author": "tanjiu",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/civen-cn/dsh-skydive.git"
+  },
+  "homepage": "https://github.com/civen-cn/dsh-skydive#readme",
+  "bugs": {
+    "url": "https://github.com/civen-cn/dsh-skydive/issues"
+  },
   "keywords": [
     "dsh-plugin",
     "deepseek-harness",
