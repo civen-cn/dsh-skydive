@@ -4,7 +4,7 @@
 
 ## 1. 这个仓库已经准备好的东西
 
-- npm 包名 `@civen-cn/dsh-skydive`，版本 `0.1.0`，包含 `dsh.bundle.patch` 和 `dsh.client`。
+- npm 包名 `@civen-cn/dsh-skydive`，版本 `0.1.1`，包含 `dsh.bundle.patch` 和 `dsh.client`。
 - 自包含的按钮插件 + 两个 Agent 预设（`cordis.patch.yml` 里三组 insert）。
 - `README.md` 带安装说明；`LICENSE` 是 SPDX 可识别的 MIT；`locale/en.json` 与 `locale/zh.json` 有标题和描述；`icon.svg` 是原创图标。
 - `package.json` 有 `dsh-plugin` 关键词、`engines.dsh: "^0.3.0-rc.2"`，`files` 包含语音 worker、PowerShell 脚本和 `vendor/`；`private` 已移除，可发布 npm。
@@ -30,7 +30,7 @@ DSH 自带的「插件 → 发现」默认**没有索引源**。插件市场就�
   "plugins": [{
     "name": "@civen-cn/dsh-skydive",
     "versions": [{
-      "version": "0.1.0",
+      "version": "0.1.1",
       "publishTimestamp": 1765814400,
       "source": { "type": "git", "url": "https://github.com/civen-cn/dsh-skydive", "commit": "<40位小写SHA>" },
       "engines": { "dsh": "^0.3.0-rc.2" }
@@ -101,13 +101,13 @@ npm publish --access public
 
 1. GitHub 仓库、`dsh-plugin` topic、README 截图已完成。
 2. awesome-dsh-plugin 的 `data/plugins/civen-cn__dsh-skydive.yml` PR 已提交（#24056）。
-3. npm 包 `@civen-cn/dsh-skydive@0.1.0` 已发布 → Harness AI 自动同步。
+3. npm 包 `@civen-cn/dsh-skydive@0.1.1` 已发布 → Harness AI 自动同步。
 4. 可选：把仓库地址提交到 dsh.so；跑索引脚本并 commit `market/index.json`，给自己的索引源用。
 
 ## 7. 提交前自查
 
 - [ ] 仓库公开，默认分支有 `package.json`、`cordis.patch.yml`、`README.md`、`LICENSE`、`locale/en.json`、`locale/zh.json`。
-- [ ] `package.json` 的 `name` = `@civen-cn/dsh-skydive`、`version` = 0.1.0、`license` = MIT、`engines.dsh` 范围正确。
+- [ ] `package.json` 的 `name` = `@civen-cn/dsh-skydive`、`version` = 0.1.1、`license` = MIT、`engines.dsh` 范围正确。
 - [ ] 没有 `.env`、token、密钥、个人路径或本机日志提交进仓库。
 - [ ] GitHub topic = `dsh-plugin`。
 - [ ] 在干净的 DSH 环境里用 README 安装过一次，并确认「呼叫梁圣」按钮和两个预设都出现。

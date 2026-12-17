@@ -1,6 +1,6 @@
 {
   "name": "@civen-cn/dsh-skydive",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Independent phone voice for DeepSeek Harness: a main agent that keeps talking to you while background subagents do the work.",
   "license": "MIT",
@@ -25,7 +25,8 @@
     "dsh": "^0.3.0-rc.2"
   },
   "scripts": {
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "doctor": "node scripts/doctor.mjs"
   },
   "exports": {
     ".": "./index.js",
@@ -40,6 +41,7 @@
     "cordis.patch.yml",
     "locale/*.json",
     "README.md",
+    "scripts/**",
     "docs/assets/**",
     "LICENSE",
     "icon.svg",

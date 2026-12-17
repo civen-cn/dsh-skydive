@@ -5,7 +5,7 @@ import path from 'node:path'
 import os from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
-import { decideUtterance } from './decider.js'
+import { decideUtterance, detectRiskyRequest, isLikelySpeechEcho, parseSafetyConfirmation } from './decider.js'
 
 /**
  * Host half of the voice call button bundle.
@@ -33,6 +33,11 @@ const POWERSHELL = path.join(
 const LOG_FILE = path.join(process.env.TEMP || os.tmpdir(), 'voice-call-button.log')
 const VOICE_GUIDANCE_SECTION = 'voice-mode:spoken-format'
 const TASK_GUIDANCE_SECTION = 'voice-call-button:phone-task-guidance'
+const SAFETY_CONFIRM_TIMEOUT_MS = 120000
+const SAFETY_PROMPT_ZH = '这个操作可能涉及发送、删除、付款或修改凭据等不可逆的结果。确认执行请说确认，取消请说取消。'
+const SAFETY_PROMPT_EN = 'This action may send data, delete something, spend money, or change credentials. Say confirm to continue, or cancel to stop.'
+const SAFETY_CLEARED_ZH = '好，已取消。'
+const SAFETY_CLEARED_EN = 'Okay, cancelled.'
 
 const ZH = [
   '【电话模式：你是主对话智能体，任务交给子 agent】',
@@ -45,6 +50,7 @@ const ZH = [
   '你是主 agent，不要自己做耗时或批量操作；只有能在一两秒内完成的查询可以做。',
   '新会话不知道之前文字对话的上下文。用户说“刚才那个”时先查看当前工作区的记录，找不到就直接问清楚。',
   '语音转写可能缺字或听错。如果转写明显不完整、只有零碎字词或语义不清，不要停下或取消正在做的事，也不要把原任务改成这个片段；简短说“没听清，请再说一遍”，然后继续原任务。只有明确的新指令才改变任务。',
+  '涉及发送消息或邮件、删除、付款转账、输入密码或密钥、关闭或退出应用/窗口、卸载等不可逆操作时，先说明并等用户明确确认。若收到的消息以「用户已确认执行：」开头，说明用户刚在本地安全确认过，可以直接执行；其他情形不要把含糊回答当成确认。',
   '工具结果、代码、步骤和长内容留在文字里；语音中只保留简短确认、关键结论和确实需要用户决定的事项。',
 ].join('')
 
@@ -59,6 +65,7 @@ const EN = [
   'As the main agent, do not do time-consuming or bulk work yourself; only answer-sized queries are okay. ',
   'A fresh session does not know the context of the previous typed conversation. If the user says “that thing from before”, check the current workspace for notes first and simply ask if you cannot find it. ',
   'Speech transcripts may drop or mishear words. If the transcript is clearly incomplete, just fragments, or unintelligible, do not stop or cancel work in progress and do not replace the current task with that fragment; briefly say you did not catch it and ask the user to repeat, then continue the original task. Only a clear new instruction should change the task. ',
+  'Before any irreversible action such as sending messages or email, deleting, paying or transferring money, entering a password or key, closing or quitting apps/windows, or uninstalling, explain and wait for the user’s explicit confirmation. If a message starts with "用户已确认执行：", the user has just confirmed it locally and you may proceed; do not treat an ambiguous reply as consent. ',
   'Keep tool output, code, step-by-step detail, and long content in the text; say only a brief acknowledgement, the key outcome, or a decision you truly need from the user.',
 ].join('')
 
@@ -131,6 +138,10 @@ export function apply(ctx) {
     const call = activeCall
     if (!call || agent?.id !== call.sessionId) return
     if (message?.source?.kind !== 'user') return
+    if (call.pendingRisk) {
+      call.pendingRisk = null
+      log('safety pending cleared by typed message')
+    }
     interruptSpeech(call, 'new user instruction')
   })
 
@@ -385,6 +396,10 @@ export function apply(ctx) {
         return
       }
       if (decision.kind === 'stop-speaking') {
+        if (call.pendingRisk) {
+          call.pendingRisk = null
+          log('safety pending cancelled', 'stop-speaking')
+        }
         log('local command stop-speaking')
         interruptSpeech(call, 'local voice command')
         return
@@ -395,6 +410,10 @@ export function apply(ctx) {
         return
       }
       if (decision.kind === 'desktop') {
+        if (call.pendingRisk) {
+          call.pendingRisk = null
+          log('safety pending cleared by desktop command')
+        }
         log('local command desktop', decision.action, decision.command || decision.direction || '')
         interruptSpeech(call, 'local desktop command')
         if (!call.desktopBusy) {
@@ -404,6 +423,49 @@ export function apply(ctx) {
           }).finally(() => { call.desktopBusy = false })
         }
         return
+      }
+      if (call.pendingRisk) {
+        const pending = call.pendingRisk
+        if (Date.now() - pending.at > SAFETY_CONFIRM_TIMEOUT_MS) {
+          call.pendingRisk = null
+          log('safety pending expired')
+        } else {
+          const promptText = pending.language === 'en' ? SAFETY_PROMPT_EN : SAFETY_PROMPT_ZH
+          if (heard.length >= 6 && isLikelySpeechEcho(heard, promptText)) {
+            log('safety prompt echo ignored')
+            return
+          }
+          const reply = parseSafetyConfirmation(heard)
+          if (reply === 'confirm') {
+            call.pendingRisk = null
+            log('safety confirmed', pending.categories.join(','))
+            void forwardPrompt(call, `用户已确认执行：${pending.text}`)
+            return
+          }
+          if (reply === 'cancel') {
+            call.pendingRisk = null
+            log('safety cancelled', pending.categories.join(','))
+            enqueueSpeech(call, pending.language === 'en' ? SAFETY_CLEARED_EN : SAFETY_CLEARED_ZH)
+            return
+          }
+          call.pendingRisk = null
+          log('safety pending cleared by new utterance')
+        }
+      }
+      if (decision.kind === 'message') {
+        const risk = detectRiskyRequest(heard)
+        if (risk) {
+          call.pendingRisk = {
+            text: heard,
+            categories: risk.categories,
+            language: risk.language,
+            at: Date.now(),
+          }
+          log('safety confirmation required', risk.categories.join(','), heard.slice(0, 200))
+          interruptSpeech(call, 'safety confirmation')
+          enqueueSpeech(call, risk.language === 'en' ? SAFETY_PROMPT_EN : SAFETY_PROMPT_ZH)
+          return
+        }
       }
       void forwardPrompt(call, heard)
       return
@@ -625,6 +687,7 @@ export function apply(ctx) {
       speakingText: null,
       lastSpoken: null,
       desktopBusy: false,
+      pendingRisk: null,
       queue: [],
       speechEpoch: 0,
       restartTimer: null,
@@ -663,6 +726,7 @@ export function apply(ctx) {
       sessionId: activeCall?.sessionId ?? null,
       listening: Boolean(activeCall?.worker),
       speaking: Boolean(activeCall?.speaking),
+      pendingConfirmation: Boolean(activeCall?.pendingRisk),
       workspaceDir: VOICE_WORKSPACE_DIR,
     }
   }

@@ -245,3 +245,65 @@ export function decideUtterance(text, context = {}) {
 
   return { kind: 'message' }
 }
+
+const SAFETY_CONFIRM_ZH = /^(?:请)?(?:确认|确定|确认执行|确认操作|是的确认|是的|是|对|可以|好的|好|行|行吧|执行吧|执行|继续|继续执行|没问题|没错)$/u
+const SAFETY_CANCEL_ZH = /^(?:取消|取消操作|取消执行|算了|不要了|不用了|不做了|不要|不用|别做了|别执行|放弃|不执行|不|否)$/u
+const SAFETY_CONFIRM_EN = /^(?:confirm|confirmed|yes|yeah|yep|go ahead|do it|proceed|ok|okay|sure)$/i
+const SAFETY_CANCEL_EN = /^(?:cancel|never mind|nevermind|no|nope|dont|do not|abort|discard)$/i
+
+/** Answer to our own pending "confirm this risky action?" question. */
+export function parseSafetyConfirmation(text) {
+  const { compact, spaced } = normalizeUtterance(text)
+  if (SAFETY_CONFIRM_ZH.test(compact) || SAFETY_CONFIRM_EN.test(spaced)) return 'confirm'
+  if (SAFETY_CANCEL_ZH.test(compact) || SAFETY_CANCEL_EN.test(spaced)) return 'cancel'
+  return null
+}
+
+const RISK_RULES = [
+  {
+    id: 'send',
+    zh: /(?:发送|发给|发消息|发邮件|发出去|转发|寄出|提交|提交申请|发布|回复(?:邮件|消息|他|她)?)/u,
+    en: /\b(?:send|submit|publish|post|forward|reply)\b/i,
+  },
+  {
+    id: 'delete',
+    zh: /(?:删除|删掉|删了|删一下|移除|清空|清掉|抹掉|格式化)/u,
+    en: /\b(?:delete|erase|wipe|format|remove)\b/i,
+  },
+  {
+    id: 'payment',
+    zh: /(?:付款|支付|转账|汇款|打钱|购买|下单|充值|缴费)/u,
+    en: /\b(?:pay|purchase|buy|transfer|checkout|refund)\b/i,
+  },
+  {
+    id: 'credential',
+    zh: /(?:密码|验证码|密钥|私钥|凭证)/u,
+    en: /\b(?:password|passcode|passkey|credential|api\s+key|private\s+key|seed\s+phrase)\b/i,
+  },
+  {
+    id: 'destructive',
+    zh: /(?:关闭.{0,4}(?:窗口|应用|程序|软件)|退出.{0,4}(?:应用|程序|软件)|卸载|关机|重启)/u,
+    en: /\b(?:uninstall|shutdown|restart|quit\s+(?:(?:this|the|current)\s+)?(?:app|application)|close\s+(?:(?:this|the|current)\s+)?(?:window|app|application))\b/i,
+  },
+]
+
+/**
+ * Detect an explicit request that could send data, delete something, spend
+ * money, change credentials, or close/uninstall something. This is a small
+ * deterministic gate before a transcript is handed to the model.
+ */
+export function detectRiskyRequest(text) {
+  const { normalized, compact, spaced } = normalizeUtterance(text)
+  if (/[?？]|怎么|如何|为什么|是否/u.test(normalized)) return null
+  if (/^(?:不要|别|不用|别再|千万别|不可以|无需|不)/u.test(zhCore(compact))) return null
+  if (/^(?:do not|dont|never|no need)\b/i.test(spaced)) return null
+  const categories = RISK_RULES
+    .filter(rule => rule.zh.test(compact) || rule.en.test(spaced))
+    .map(rule => rule.id)
+  if (categories.length === 0) return null
+  return {
+    kind: 'confirm-required',
+    categories,
+    language: /[\u3400-\u9fff]/u.test(text) ? 'zh' : 'en',
+  }
+}

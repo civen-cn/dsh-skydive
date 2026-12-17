@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { decideUtterance, isLikelySpeechEcho, isMeaningfulUtterance, parseDesktopCommand } from '../decider.js'
+import {
+  decideUtterance, detectRiskyRequest, isLikelySpeechEcho, isMeaningfulUtterance,
+  parseDesktopCommand, parseSafetyConfirmation,
+} from '../decider.js'
 
 const words = {
   zhHangup: ['挂断', '请挂断', '挂了吧', '结束通话', '不聊了', '把电话挂了吧', '梁圣，请挂断。'],
@@ -140,4 +143,44 @@ test('final utterance triage routes explicit desktop actions to the direct-CUA k
   assert.equal(decideUtterance('向下滚动').kind, 'desktop')
   assert.equal(decideUtterance('copy').kind, 'desktop')
   assert.equal(decideUtterance('复制这段文字发给他').kind, 'message')
+})
+
+test('safety replies accept confirm/cancel in both languages and nothing else', () => {
+  for (const text of ['确认', '确定', '确认执行', '好的', '可以', 'confirm', 'yes', 'go ahead', 'do it']) {
+    assert.equal(parseSafetyConfirmation(text), 'confirm', text)
+  }
+  for (const text of ['取消', '取消执行', '算了', '不要了', '不用了', 'cancel', 'never mind', 'abort']) {
+    assert.equal(parseSafetyConfirmation(text), 'cancel', text)
+  }
+  for (const text of ['复制', '帮我看看五子棋', '今天天气怎么样']) {
+    assert.equal(parseSafetyConfirmation(text), null, text)
+  }
+})
+
+test('risky requests are stopped before the model for a local confirmation', () => {
+  const cases = [
+    ['帮我删除这个文件', 'delete'], ['把那个文件删了', 'delete'],
+    ['把邮件发给张三', 'send'], ['发布这个包', 'send'],
+    ['给张三转账一百元', 'payment'], ['帮我下单购买', 'payment'],
+    ['把登录密码改一下', 'credential'], ['记录一下我的验证码', 'credential'],
+    ['关闭这个窗口', 'destructive'], ['退出这个应用', 'destructive'], ['卸载微信', 'destructive'],
+    ['delete that file', 'delete'], ['send this email to Tom', 'send'],
+    ['pay the invoice', 'payment'], ['change the password', 'credential'],
+    ['close this window', 'destructive'], ['quit the app', 'destructive'],
+  ]
+  for (const [text, category] of cases) {
+    const risk = detectRiskyRequest(text)
+    assert.equal(risk?.kind, 'confirm-required', text)
+    assert.ok(risk.categories.includes(category), `${text}: ${risk.categories}`)
+  }
+})
+
+test('negated requests and questions do not trigger the local confirmation gate', () => {
+  for (const text of [
+    '不要删除这个文件', '别发出去', '先不付款',
+    '怎么删除这个文件？', 'do not delete this file', 'how do I change the password?',
+    '讲个故事', '帮我看看五子棋', '复制',
+  ]) {
+    assert.equal(detectRiskyRequest(text), null, text)
+  }
 })

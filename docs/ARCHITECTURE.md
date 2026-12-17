@@ -70,6 +70,18 @@ On a hit, `runDesktopCommand` does the following **without a model prompt or a S
 
 Limits: `<cua>.listApps()` does not expose a foreground window, which is why the foreground lookup is a separate small OS query; the application must already be in the session's CUA consent list (first use may show the normal app permission prompt). Commands that need to understand a target ("click Send", "open WeChat", "delete this") are deliberately not parsed as direct actions and still go to 梁圣 / `cua_run_code` for planning.
 
+## Safety confirmation gate
+
+Before a `message` is forwarded, the Host runs `detectRiskyRequest` (in `decider.js`) over the transcript. It looks for explicit asks that could send/publish, delete, pay/transfer, change credentials, or close/uninstall/quit an application. Negated requests and question-form text are allowed through to the normal model path.
+
+On a hit, no Session prompt is sent yet. `call.pendingRisk` stores the original transcript (for at most 120 seconds), the speaker asks a short confirm/cancel question, and nothing else happens until the next transcript:
+
+- `parseSafetyConfirmation` returns `confirm` for 确认 / 好的 / confirm / yes and similar: the original request is forwarded with the prefix `用户已确认执行：`, so 梁圣 knows it was confirmed locally and does not need to ask twice.
+- `cancel` / 算了 / never mind / etc. discards the request and the speaker says it was cancelled.
+- Any other utterance, a desktop shortcut, a stop command, a typed chat message, or timeout clears the pending request. It cannot be executed by a later accidental "yes".
+
+The gate lives in the Host process (local TTS + local rules) and is independent of the main model. Both voice prompts also tell 梁圣 and the worker to confirm irreversible actions themselves when the request did not come through this gate (for example when a long task discovers a risky step midway). This is a heuristic voice-layer guard, not an OS sandbox: the agents still have `danger-full-access`, so only use it in accounts and files you are willing to expose to it.
+
 ## Interruption
 
 Each started call has a `speechEpoch` counter.
@@ -79,6 +91,7 @@ Each started call has a `speechEpoch` counter.
 - `interruptSpeech` increments the epoch, clears the queued sentences, and kills the current MediaPlayer PowerShell child if there is one.
 - The `llm/stream` capture remembers the epoch at which it began. If a newer instruction arrives while the old reply is still streaming, its result is discarded instead of being spoken.
 - An interrupted `playSpeech` resolves its pending promise and resets `speaking`; the next reply's speech is pumped. If the listener is missing, the scheduler starts it after 350 ms.
+- A pending safety confirmation is part of the call state and is cleared by the same new-instruction paths; it is never persisted across calls.
 
 The microphone listener stays alive while a reply is being spoken. Echo suppression is rule-based (`isLikelySpeechEcho`), not acoustic echo cancellation: a very loud speaker can still fool it. In the Windows test the normal microphone array and 0.005 RMS threshold did not self-trigger. `pauseListener` is now only used by `stopCall`.
 
@@ -94,12 +107,13 @@ The microphone listener stays alive while a reply is being spoken. Echo suppress
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/voice-call-button/status` | `{active, sessionId, listening, speaking, workspaceDir}` |
+| GET | `/voice-call-button/status` | `{active, sessionId, listening, speaking, pendingConfirmation, workspaceDir}` |
 | POST | `/voice-call-button/start` | `{sessionId}` must name a `voice-call` preset session |
 | POST | `/voice-call-button/stop` | stop listener, speaker and timers |
 
 ## Deliberate limits
 
-- Half duplex during speech; text can interrupt.
+- Full duplex during speech (rule-based echo guard); text or voice can interrupt.
 - Windows-only playback. The bundled Python packages are built for CPython 3.12 x64; other Python versions should reinstall dependencies into `vendor/` from `requirements.txt`.
 - Edge TTS is an online Microsoft service. Only the reply text is sent; microphone audio stays local.
+- `npm run doctor` (scripts/doctor.mjs) checks Python, bundled/vendored modules, SenseVoice model files, the default input device, required files and the running DSH version offline. CUA app consent and Edge TTS network reachability are not tested by it.
