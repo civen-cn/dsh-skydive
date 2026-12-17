@@ -101,7 +101,7 @@ npm publish --access public
 
 1. GitHub 仓库、`dsh-plugin` topic、README 截图已完成。
 2. awesome-dsh-plugin 的 `data/plugins/civen-cn__dsh-skydive.yml` PR 已提交（#24056）。
-3. 待办：发布 npm 包 `@civen-cn/dsh-skydive` → Harness AI 自动同步。
+3. npm 包 `@civen-cn/dsh-skydive@0.1.0` 已发布 → Harness AI 自动同步。
 4. 可选：把仓库地址提交到 dsh.so；跑索引脚本并 commit `market/index.json`，给自己的索引源用。
 
 ## 7. 提交前自查
