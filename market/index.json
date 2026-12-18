@@ -59,12 +59,12 @@
       },
       "versions": [
         {
-          "version": "0.1.1",
-          "publishTimestamp": 1797523948,
+          "version": "0.1.2",
+          "publishTimestamp": 1797552113,
           "source": {
             "type": "git",
             "url": "https://github.com/civen-cn/dsh-skydive",
-            "commit": "3a2cfd64d353df7f188859baae48511997746595"
+            "commit": "b06525b94b234b44b965bfd535d95ef465b6baf7"
           },
           "engines": {
             "dsh": "^0.3.0-rc.2"
