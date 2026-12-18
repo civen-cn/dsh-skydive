@@ -2,7 +2,7 @@
 
 给 DeepSeek Harness 装一部能“边聊边办事”的电话：**梁圣**留在线上负责听你说话、回应、调度和汇报；真正耗时的任务交给后台的**子 agent** 去做。收音在独立的 Python 进程里，不依赖 DSH 窗口是否聚焦。
 
-> Status: **0.1.1** · npm 包名 **`@civen-cn/dsh-skydive`** · Windows · DSH Desktop `0.3.0-rc.2` / `0.3.0-rc.3` / Python `3.12` 上验证
+> Status: **0.1.2** · npm 包名 **`@civen-cn/dsh-skydive`** · Windows · DSH Desktop `0.3.0-rc.2` / `0.3.0-rc.3` / Python `3.12` 上验证
 >
 > [English summary](#english-summary) · [安装](#安装) · [使用](#使用) · [发布与收录](docs/PUBLISHING.md)
 
@@ -201,6 +201,12 @@ requirements.txt              Python 依赖清单（用于重建 vendor）
 ## English summary
 
 **dsh-skydive** is a Windows voice-phone plugin for DeepSeek Harness. Click the sidebar phone button to start an independent Python microphone listener. The conversational main agent (梁圣) delegates actionable work to background worker subagents, reports their progress, relays follow-ups and can interrupt them. Spoken replies use Edge TTS (Yunjian male voice) with a local Windows TTS fallback. New instructions cancel the old speech immediately; the mic stays listening during playback with a rule-based echo guard. High-risk requests (send/publish, delete, pay, credentials, close/uninstall) are held for a local spoken confirmation. Run `npm run doctor` to check Python, dependencies, the SenseVoice model, microphone and DSH version.
+
+## 更新记录
+
+- **0.1.2** — README 增加操作演示动画；发布到 npm 后包内文档与仓库一致。
+- **0.1.1** — 高风险操作的本地语音确认闸门；`npm run doctor`；DSH `0.3.0-rc.3` 验证。
+- **0.1.0** — 首次公开版本：梁圣电话语音、本地决策层、后台执行员与 CUA 直通。
 
 ## License
 
